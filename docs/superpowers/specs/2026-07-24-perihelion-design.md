@@ -224,7 +224,9 @@ type Objective =
 - **gate** — segment-circle intersection between consecutive ship positions and
   the gate disc, so a fast pass can never tunnel through it.
 
-Failures: hard impact, impact on a non-target body, escape radius crossed.
+Failures: hard impact, impact on a non-target body, escape radius crossed, or
+`maxFlightSeconds` elapsed without resolution (a shot parked in a stable but
+useless orbit has to end — in the game and in the test suite alike).
 Failure shows the result modal with the reason; retry is one keypress.
 
 **Stars:** 1 = solved. 2 = solved in ≤ `parAttempts` attempts. 3 = also with
@@ -246,7 +248,8 @@ type LevelDef = {
   bodies: BodyDef[]           // >= 1, exactly one flagged `start: true`
   startAngle: number          // suggested surface angle for the camera
   maxLaunchSpeed: number      // m/s
-  escapeRadius: number        // m from barycenter
+  escapeRadius: number        // m from origin
+  maxFlightSeconds: number    // shot that never resolves fails as 'timeout'
   timeScaleDefault: 1|5|25|100
   objective: Objective
   parAttempts: number
