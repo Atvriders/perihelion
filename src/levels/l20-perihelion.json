@@ -1,0 +1,68 @@
+{
+  "id": "l20-perihelion",
+  "chapter": 5,
+  "name": "Perihelion",
+  "hint": "Warden is not in your way, it is your engine — take the pass close, then hold the arc all the way out to Ember's landing ground.",
+  "bodies": [
+    {
+      "id": "kestrel",
+      "name": "Kestrel",
+      "mass": 7.35e+22,
+      "radius": 1737000,
+      "color": 9411504,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "warden",
+      "name": "Warden",
+      "mass": 3e+21,
+      "radius": 700000,
+      "color": 11569754,
+      "rail": {
+        "parent": "kestrel",
+        "a": 3000000,
+        "e": 0,
+        "phase": -0.48
+      }
+    },
+    {
+      "id": "ember",
+      "name": "Ember",
+      "mass": 2e+21,
+      "radius": 1190000,
+      "color": 14856314,
+      "atmosphere": 0.2,
+      "rail": {
+        "parent": "kestrel",
+        "a": 5000000,
+        "e": 0,
+        "phase": 0
+      }
+    }
+  ],
+  "startAngle": 0.1,
+  "maxLaunchSpeed": 2400,
+  "escapeRadius": 18000000,
+  "maxFlightSeconds": 12000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "ember",
+    "padCenter": 3.02,
+    "padHalfWidth": 0.12,
+    "landSpeedLimit": 700
+  },
+  "parAttempts": 6,
+  "parDv": 2224,
+  "solution": {
+    "surfaceAngle": 0.11635528346628862,
+    "velocity": {
+      "x": 1353.4117932230745,
+      "y": 1380.5992524054468
+    }
+  }
+}

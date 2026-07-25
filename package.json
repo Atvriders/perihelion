@@ -1,0 +1,30 @@
+{
+  "name": "perihelion",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A space gravity simulation: drag-launch off a planet and coast under n-body Newtonian gravity to land, orbit, or fly a gate.",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "preview": "vite preview",
+    "solve": "tsx scripts/solve.ts"
+  },
+  "dependencies": {
+    "pixi.js": "^8.6.0"
+  },
+  "devDependencies": {
+    "@sveltejs/vite-plugin-svelte": "^6.2.1",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/svelte": "^5.2.6",
+    "jsdom": "^25.0.1",
+    "svelte": "^5.19.0",
+    "tsx": "^4.19.2",
+    "typescript": "^5.7.3",
+    "vite": "^7.1.0",
+    "vitest": "^4.1.10"
+  }
+}

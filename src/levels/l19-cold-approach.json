@@ -1,0 +1,54 @@
+{
+  "id": "l19-cold-approach",
+  "chapter": 5,
+  "name": "Cold Approach",
+  "hint": "Hoarfrost is a loose pile of ice doing seven hundred and fifty metres a second. Touch it above a hundred and there is nothing left to touch.",
+  "bodies": [
+    {
+      "id": "home",
+      "name": "Bellwether",
+      "mass": 1.3e+22,
+      "radius": 1190000,
+      "color": 8359846,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "hoarfrost",
+      "name": "Hoarfrost",
+      "mass": 3000000000000000000,
+      "radius": 150000,
+      "color": 14214898,
+      "rail": {
+        "parent": "home",
+        "a": 1547000,
+        "e": 0,
+        "phase": 0
+      }
+    }
+  ],
+  "startAngle": -0.2,
+  "maxLaunchSpeed": 1200,
+  "escapeRadius": 10000000,
+  "maxFlightSeconds": 6300,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "hoarfrost",
+    "padCenter": 0,
+    "padHalfWidth": 3.141592653589793,
+    "landSpeedLimit": 100
+  },
+  "parAttempts": 6,
+  "parDv": 972,
+  "solution": {
+    "surfaceAngle": -0.18422919882162425,
+    "velocity": {
+      "x": 312.3568465082182,
+      "y": 784.5505848525816
+    }
+  }
+}

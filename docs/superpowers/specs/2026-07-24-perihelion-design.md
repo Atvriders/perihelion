@@ -287,11 +287,18 @@ guarantee that the game is "complete".
 | 15 | 4 | Deep Well | a massive attractor to be avoided, not used |
 | 16 | 4 | Metronome | fast-rail moon; timing-critical intercept |
 | 17 | 5 Precision | Needle | very narrow pad arc |
-| 18 | 5 | Corridor | gate + landing, both required in sequence |
+| 18 | 5 | Corridor | gate threaded between two unequal masses |
 | 19 | 5 | Cold Approach | very low `landSpeedLimit` on a moving body |
 | 20 | 5 | Perihelion | capstone: assist, gate, then a precision landing |
 
-Plus `sandbox.json` — a rich multi-body system, no objective, unlimited relaunch.
+Plus `sandbox.json` — a rich multi-body system for unlimited free flight. Since
+`Objective` is a single-variant union with no "none" case, the sandbox carries a
+gate parked far out of reach and records no solution: nothing to chase.
+
+*(Corrected during implementation: level 18 was drafted as "gate + landing in
+sequence", which `Objective` cannot express — it is one kind per level by
+design. It shipped as a gate threaded between two unequal masses, which tests
+the same skill without a compound-objective machinery nobody else needed.)*
 
 Unlock rule: chapter N+1 unlocks when ≥3 levels of chapter N are solved.
 Sandbox is available from the start.

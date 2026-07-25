@@ -1,0 +1,54 @@
+{
+  "id": "l06-low-pass",
+  "chapter": 2,
+  "name": "Low Pass",
+  "hint": "Kestrel has already done most of the work — you inherit its orbit the moment you leave. Trim that orbit; do not dig at Ilos, or you will buy a periapsis you cannot climb out of.",
+  "bodies": [
+    {
+      "id": "ilos",
+      "name": "Ilos",
+      "mass": 5.97e+24,
+      "radius": 6370000,
+      "color": 4162244,
+      "atmosphere": 0.45,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "kestrel",
+      "name": "Kestrel",
+      "mass": 1.5e+21,
+      "radius": 500000,
+      "color": 13218954,
+      "start": true,
+      "rail": {
+        "parent": "ilos",
+        "a": 12000000,
+        "e": 0,
+        "phase": 0
+      }
+    }
+  ],
+  "startAngle": 3.14159265,
+  "maxLaunchSpeed": 2400,
+  "escapeRadius": 120000000,
+  "maxFlightSeconds": 31000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "orbit",
+    "bodyId": "ilos",
+    "revolutions": 1,
+    "minAltitude": 2500000
+  },
+  "parAttempts": 4,
+  "parDv": 205,
+  "solution": {
+    "surfaceAngle": -3.0640224646122673,
+    "velocity": {
+      "x": -151.03299334919205,
+      "y": -93.7761866978384
+    }
+  }
+}

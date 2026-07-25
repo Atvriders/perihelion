@@ -1,0 +1,130 @@
+/* Perihelion — mission-control observatory.
+   Deep navy-black, thin luminous rules, monospace telemetry. */
+
+:root {
+  --space: #05070f;
+  --space-edge: #0a1020;
+  --panel: rgba(9, 16, 32, 0.82);
+  --rule: rgba(77, 227, 255, 0.22);
+  --trace: #4de3ff;
+  --trail: #ffb454;
+  --pad: #5cff9d;
+  --gate: #c38bff;
+  --hud: #cfe4ff;
+  --hud-dim: #6b83a6;
+  --warn: #ffd166;
+  --danger: #ff5c6e;
+  --star: #dfe9ff;
+
+  --mono: ui-monospace, "SF Mono", "JetBrains Mono", "Cascadia Mono", Menlo, Consolas, monospace;
+
+  color-scheme: dark;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  height: 100%;
+  overflow: hidden;
+  background: var(--space);
+  color: var(--hud);
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.45;
+  letter-spacing: 0.02em;
+  -webkit-font-smoothing: antialiased;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+}
+
+#stage {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+  touch-action: none;
+}
+
+/* The UI layer floats over the canvas and is transparent to pointer events
+   except where an actual control lives. */
+#app {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+#app button,
+#app a,
+#app input,
+#app select,
+#app [data-interactive] {
+  pointer-events: auto;
+}
+
+/* --- shared primitives --- */
+
+.panel {
+  background: var(--panel);
+  border: 1px solid var(--rule);
+  backdrop-filter: blur(6px);
+  padding: 10px 12px;
+}
+
+.label {
+  color: var(--hud-dim);
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  font-size: 10px;
+}
+
+.warn {
+  color: var(--warn);
+}
+
+.danger {
+  color: var(--danger);
+}
+
+button {
+  font: inherit;
+  color: var(--hud);
+  background: transparent;
+  border: 1px solid var(--rule);
+  padding: 7px 14px;
+  cursor: pointer;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  font-size: 11px;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+}
+
+button:hover:not(:disabled) {
+  background: rgba(77, 227, 255, 0.1);
+  border-color: var(--trace);
+  color: #fff;
+}
+
+button:focus-visible {
+  outline: 2px solid var(--trace);
+  outline-offset: 2px;
+}
+
+button:disabled {
+  color: var(--hud-dim);
+  border-color: rgba(107, 131, 166, 0.25);
+  cursor: not-allowed;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.001ms !important;
+    transition-duration: 0.001ms !important;
+  }
+}

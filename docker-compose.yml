@@ -1,0 +1,14 @@
+# Perihelion — pulls the CI-built public image from GitHub Container Registry.
+# Nothing is built locally.
+#
+#   docker compose up -d   ->   http://localhost:8090
+#
+# The image is published by .github/workflows/build.yml on every push to master.
+
+services:
+  perihelion:
+    image: ghcr.io/atvriders/perihelion:latest
+    container_name: perihelion
+    restart: unless-stopped
+    ports:
+      - "8090:80"

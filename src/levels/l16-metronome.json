@@ -1,0 +1,67 @@
+{
+  "id": "l16-metronome",
+  "chapter": 4,
+  "name": "Metronome",
+  "hint": "Tick comes round every three and three quarter hours and it does not wait. Aim at where it will be, not at where it is.",
+  "bodies": [
+    {
+      "id": "keeper",
+      "name": "Keeper",
+      "mass": 7e+23,
+      "radius": 3300000,
+      "color": 7176052,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "tick",
+      "name": "Tick",
+      "mass": 1.4e+22,
+      "radius": 1150000,
+      "color": 16767392,
+      "rail": {
+        "parent": "keeper",
+        "a": 6000000,
+        "e": 0,
+        "phase": 0
+      }
+    },
+    {
+      "id": "tock",
+      "name": "Tock",
+      "mass": 1e+22,
+      "radius": 1050000,
+      "color": 10135477,
+      "rail": {
+        "parent": "keeper",
+        "a": 9800000,
+        "e": 0,
+        "phase": 2.2
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 5800,
+  "escapeRadius": 30000000,
+  "maxFlightSeconds": 6000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "tick",
+    "padCenter": 3,
+    "padHalfWidth": 0.55,
+    "landSpeedLimit": 1500
+  },
+  "parAttempts": 5,
+  "parDv": 3788,
+  "solution": {
+    "surfaceAngle": 0.1066590098440979,
+    "velocity": {
+      "x": 2224.8264358465267,
+      "y": 2428.8772495878143
+    }
+  }
+}

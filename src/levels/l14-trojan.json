@@ -1,0 +1,67 @@
+{
+  "id": "l14-trojan",
+  "chapter": 4,
+  "name": "Trojan",
+  "hint": "Patroclus keeps station sixty degrees ahead of Argus on the same orbit. Argus is the easy thing to hit. It is not the target.",
+  "bodies": [
+    {
+      "id": "ilion",
+      "name": "Ilion",
+      "mass": 9.5e+23,
+      "radius": 3600000,
+      "color": 8023907,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "argus",
+      "name": "Argus",
+      "mass": 1.1e+23,
+      "radius": 2100000,
+      "color": 13662802,
+      "rail": {
+        "parent": "ilion",
+        "a": 10000000,
+        "e": 0,
+        "phase": 0
+      }
+    },
+    {
+      "id": "patroclus",
+      "name": "Patroclus",
+      "mass": 1.6e+22,
+      "radius": 1200000,
+      "color": 13621469,
+      "rail": {
+        "parent": "ilion",
+        "a": 10000000,
+        "e": 0,
+        "phase": 1.0471975511965976
+      }
+    }
+  ],
+  "startAngle": 1.0471975511965976,
+  "maxLaunchSpeed": 6530,
+  "escapeRadius": 35000000,
+  "maxFlightSeconds": 10000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "patroclus",
+    "padCenter": -1.8,
+    "padHalfWidth": 0.6,
+    "landSpeedLimit": 1700
+  },
+  "parAttempts": 5,
+  "parDv": 5494,
+  "solution": {
+    "surfaceAngle": 0.8823608996193554,
+    "velocity": {
+      "x": -577.8141563527435,
+      "y": 4741.4966714988805
+    }
+  }
+}

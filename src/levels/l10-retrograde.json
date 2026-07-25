@@ -1,0 +1,68 @@
+{
+  "id": "l10-retrograde",
+  "chapter": 3,
+  "name": "Retrograde",
+  "hint": "Cusp runs the way you expect and is far too small to help. Alidade runs backwards — turn around and fall the way it travels.",
+  "bodies": [
+    {
+      "id": "vernier",
+      "name": "Vernier",
+      "mass": 2.4e+24,
+      "radius": 4800000,
+      "color": 8293242,
+      "atmosphere": 0.2,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "cusp",
+      "name": "Cusp",
+      "mass": 3e+22,
+      "radius": 1500000,
+      "color": 10134445,
+      "rail": {
+        "parent": "vernier",
+        "a": 8200000,
+        "e": 0,
+        "phase": 2.4
+      }
+    },
+    {
+      "id": "alidade",
+      "name": "Alidade",
+      "mass": 5e+23,
+      "radius": 3600000,
+      "color": 12617042,
+      "rail": {
+        "parent": "vernier",
+        "a": 11500000,
+        "e": 0,
+        "phase": 0,
+        "retrograde": true
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 6500,
+  "escapeRadius": 40000000,
+  "maxFlightSeconds": 19000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": -1600000,
+    "y": -17600000,
+    "radius": 1200000
+  },
+  "parAttempts": 5,
+  "parDv": 5745,
+  "solution": {
+    "surfaceAngle": -0.02908882086657216,
+    "velocity": {
+      "x": 4896.050201437162,
+      "y": -991.169794828984
+    }
+  }
+}

@@ -1,0 +1,53 @@
+{
+  "id": "l05-falling-sideways",
+  "chapter": 2,
+  "name": "Falling Sideways",
+  "hint": "An orbit is a fall that keeps missing. Vigil is already going sideways fast enough to circle Halcyon — leave without throwing that speed away and you will keep missing too.",
+  "bodies": [
+    {
+      "id": "halcyon",
+      "name": "Halcyon",
+      "mass": 5.97e+24,
+      "radius": 6370000,
+      "color": 10466503,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "vigil",
+      "name": "Vigil",
+      "mass": 7.35e+22,
+      "radius": 1737000,
+      "color": 9083562,
+      "start": true,
+      "rail": {
+        "parent": "halcyon",
+        "a": 14000000,
+        "e": 0,
+        "phase": 0
+      }
+    }
+  ],
+  "startAngle": 3.14159265,
+  "maxLaunchSpeed": 3600,
+  "escapeRadius": 140000000,
+  "maxFlightSeconds": 25000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "orbit",
+    "bodyId": "halcyon",
+    "revolutions": 1,
+    "minAltitude": 0
+  },
+  "parAttempts": 4,
+  "parDv": 1150,
+  "solution": {
+    "surfaceAngle": -2.83131189767969,
+    "velocity": {
+      "x": -907.9112723668917,
+      "y": -419.16240469432813
+    }
+  }
+}

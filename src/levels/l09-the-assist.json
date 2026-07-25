@@ -1,0 +1,54 @@
+{
+  "id": "l09-the-assist",
+  "chapter": 3,
+  "name": "The Assist",
+  "hint": "No shot you can throw reaches the marker on its own. Gnomon throws harder than you do — fall past it close and take what it gives you.",
+  "bodies": [
+    {
+      "id": "meridian",
+      "name": "Meridian",
+      "mass": 5.97e+24,
+      "radius": 6370000,
+      "color": 5926540,
+      "atmosphere": 0.35,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "gnomon",
+      "name": "Gnomon",
+      "mass": 1.2e+24,
+      "radius": 4300000,
+      "color": 12165512,
+      "rail": {
+        "parent": "meridian",
+        "a": 15000000,
+        "e": 0,
+        "phase": 0
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 9000,
+  "escapeRadius": 50000000,
+  "maxFlightSeconds": 14000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": 13000000,
+    "y": 18000000,
+    "radius": 1500000
+  },
+  "parAttempts": 5,
+  "parDv": 8178,
+  "solution": {
+    "surfaceAngle": 0.0969627362219072,
+    "velocity": {
+      "x": 6995.61697850332,
+      "y": 1276.4185538623226
+    }
+  }
+}

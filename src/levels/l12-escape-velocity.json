@@ -1,0 +1,54 @@
+{
+  "id": "l12-escape-velocity",
+  "chapter": 3,
+  "name": "Escape Velocity",
+  "hint": "Nadir will hand you more speed than the far marker needs. Take only what you can spend — the deep-space line sits a bare four thousand kilometres beyond it.",
+  "bodies": [
+    {
+      "id": "zenith",
+      "name": "Zenith",
+      "mass": 5.4e+24,
+      "radius": 6100000,
+      "color": 5205370,
+      "atmosphere": 0.3,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "nadir",
+      "name": "Nadir",
+      "mass": 1e+24,
+      "radius": 4100000,
+      "color": 12559226,
+      "rail": {
+        "parent": "zenith",
+        "a": 13500000,
+        "e": 0,
+        "phase": 0
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 8500,
+  "escapeRadius": 28000000,
+  "maxFlightSeconds": 18000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": -8000000,
+    "y": 22000000,
+    "radius": 1400000
+  },
+  "parAttempts": 5,
+  "parDv": 7271,
+  "solution": {
+    "surfaceAngle": 0.009696273622190719,
+    "velocity": {
+      "x": 6136.341078135557,
+      "y": 1523.0609644779556
+    }
+  }
+}

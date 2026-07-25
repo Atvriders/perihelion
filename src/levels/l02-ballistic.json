@@ -1,0 +1,41 @@
+{
+  "id": "l02-ballistic",
+  "chapter": 1,
+  "name": "Ballistic",
+  "hint": "The pad is sixty-three degrees around the limb, well past the horizon. Loft the shot — and remember that what leaves this surface at a given speed comes back down at very nearly the same one.",
+  "bodies": [
+    {
+      "id": "home",
+      "name": "Vesper",
+      "mass": 940000000000000000000,
+      "radius": 470000,
+      "color": 11122630,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 500,
+  "escapeRadius": 8000000,
+  "maxFlightSeconds": 4100,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "home",
+    "padCenter": 1.1,
+    "padHalfWidth": 0.3,
+    "landSpeedLimit": 340
+  },
+  "parAttempts": 4,
+  "parDv": 281,
+  "solution": {
+    "surfaceAngle": 0.24516908212560387,
+    "velocity": {
+      "x": 61.38594052601427,
+      "y": 235.9734105788599
+    }
+  }
+}

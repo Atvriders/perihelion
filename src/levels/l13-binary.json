@@ -1,0 +1,80 @@
+{
+  "id": "l13-binary",
+  "chapter": 4,
+  "name": "Binary",
+  "hint": "Castor and Pollux ride the same orbit at opposite ends. Whatever gap you aim through will not be there when you arrive.",
+  "bodies": [
+    {
+      "id": "atlas",
+      "name": "Atlas",
+      "mass": 7.5e+23,
+      "radius": 3400000,
+      "color": 6253701,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "castor",
+      "name": "Castor",
+      "mass": 6e+22,
+      "radius": 1600000,
+      "color": 15774551,
+      "rail": {
+        "parent": "atlas",
+        "a": 7200000,
+        "e": 0,
+        "phase": 0
+      }
+    },
+    {
+      "id": "pollux",
+      "name": "Pollux",
+      "mass": 6e+22,
+      "radius": 1600000,
+      "color": 7321576,
+      "rail": {
+        "parent": "atlas",
+        "a": 7200000,
+        "e": 0,
+        "phase": 3.141592653589793
+      }
+    },
+    {
+      "id": "thule",
+      "name": "Thule",
+      "mass": 1.8e+22,
+      "radius": 1250000,
+      "color": 12562068,
+      "rail": {
+        "parent": "atlas",
+        "a": 12500000,
+        "e": 0,
+        "phase": 0.9
+      }
+    }
+  ],
+  "startAngle": 0.9,
+  "maxLaunchSpeed": 6000,
+  "escapeRadius": 45000000,
+  "maxFlightSeconds": 14000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "thule",
+    "padCenter": -2.5,
+    "padHalfWidth": 0.65,
+    "landSpeedLimit": 1900
+  },
+  "parAttempts": 5,
+  "parDv": 5516,
+  "solution": {
+    "surfaceAngle": 0.8338795315084019,
+    "velocity": {
+      "x": 68.86639115436202,
+      "y": 4795.801870598381
+    }
+  }
+}

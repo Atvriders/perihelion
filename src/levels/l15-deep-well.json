@@ -1,0 +1,65 @@
+{
+  "id": "l15-deep-well",
+  "chapter": 4,
+  "name": "Deep Well",
+  "hint": "Charybdis is a burnt-out iron core: nothing to land on, nothing to gain, and it owns everything past Pharos. Whatever it catches, it keeps.",
+  "bodies": [
+    {
+      "id": "outpost",
+      "name": "Outpost",
+      "mass": 8e+23,
+      "radius": 3350000,
+      "color": 9083560,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "charybdis",
+      "name": "Charybdis",
+      "mass": 1.8e+24,
+      "radius": 3740000,
+      "color": 3878730,
+      "fixed": {
+        "x": 15500000,
+        "y": 0
+      }
+    },
+    {
+      "id": "pharos",
+      "name": "Pharos",
+      "mass": 1.5e+22,
+      "radius": 1180000,
+      "color": 15921124,
+      "rail": {
+        "parent": "outpost",
+        "a": 8200000,
+        "e": 0,
+        "phase": 2.4
+      }
+    }
+  ],
+  "startAngle": 2.4,
+  "maxLaunchSpeed": 6200,
+  "escapeRadius": 50000000,
+  "maxFlightSeconds": 7000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "pharos",
+    "padCenter": -1.1,
+    "padHalfWidth": 0.55,
+    "landSpeedLimit": 1550
+  },
+  "parAttempts": 5,
+  "parDv": 5282,
+  "solution": {
+    "surfaceAngle": 2.4337646791698706,
+    "velocity": {
+      "x": -4592.094361868523,
+      "y": -67.64682721064605
+    }
+  }
+}

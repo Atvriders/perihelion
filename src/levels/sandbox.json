@@ -1,0 +1,56 @@
+{
+  "id": "sandbox",
+  "chapter": 1,
+  "name": "Sandbox",
+  "hint": "No pass, no fail. Four worlds, one of them a moon of a moon — throw shots at it and watch what gravity does with them.",
+  "bodies": [
+    {
+      "id": "terra",
+      "name": "Terra",
+      "mass": 5.97e24,
+      "radius": 6370000,
+      "color": 4882357,
+      "atmosphere": 0.55,
+      "start": true,
+      "fixed": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "vesper",
+      "name": "Vesper",
+      "mass": 1.3e22,
+      "radius": 1190000,
+      "color": 13209450,
+      "rail": { "parent": "terra", "a": 120000000, "e": 0.18, "phase": 2.1 }
+    },
+    {
+      "id": "luna",
+      "name": "Luna",
+      "mass": 7.35e22,
+      "radius": 1737000,
+      "color": 12174028,
+      "rail": { "parent": "terra", "a": 384000000, "e": 0.05, "phase": 0 }
+    },
+    {
+      "id": "argo",
+      "name": "Argo",
+      "mass": 5e20,
+      "radius": 300000,
+      "color": 9413552,
+      "rail": { "parent": "luna", "a": 15000000, "e": 0, "phase": 1.2 }
+    }
+  ],
+  "startAngle": 1.5707963267948966,
+  "maxLaunchSpeed": 12000,
+  "escapeRadius": 3000000000,
+  "maxFlightSeconds": 400000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": 600000000,
+    "y": 600000000,
+    "radius": 20000000
+  },
+  "parAttempts": 1,
+  "parDv": 12000,
+  "solution": null
+}

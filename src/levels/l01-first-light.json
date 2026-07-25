@@ -1,0 +1,41 @@
+{
+  "id": "l01-first-light",
+  "chapter": 1,
+  "name": "First Light",
+  "hint": "Press the surface, drag back to set the shot, release. There is no engine after that — the arc you draw is the arc you fly.",
+  "bodies": [
+    {
+      "id": "home",
+      "name": "Selene",
+      "mass": 7.35e+22,
+      "radius": 1737000,
+      "color": 8952234,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 2000,
+  "escapeRadius": 50000000,
+  "maxFlightSeconds": 3000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "home",
+    "padCenter": 1.6,
+    "padHalfWidth": 0.28,
+    "landSpeedLimit": 1700
+  },
+  "parAttempts": 4,
+  "parDv": 1633,
+  "solution": {
+    "surfaceAngle": 0.2855072463768116,
+    "velocity": {
+      "x": 8.498761292638228,
+      "y": 1419.7276490422048
+    }
+  }
+}

@@ -1,0 +1,52 @@
+{
+  "id": "l03-the-neighbor",
+  "chapter": 1,
+  "name": "The Neighbor",
+  "hint": "Cairn is seven hundred and fifty kilometres out and holds still. Throw hard enough to climb out of Anvil's well, gently enough to survive the one you fall into.",
+  "bodies": [
+    {
+      "id": "home",
+      "name": "Anvil",
+      "mass": 160000000000000000000,
+      "radius": 260000,
+      "color": 10124138,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn",
+      "mass": 50000000000000000000,
+      "radius": 170000,
+      "color": 13153418,
+      "fixed": {
+        "x": 750000,
+        "y": 0
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 420,
+  "escapeRadius": 5000000,
+  "maxFlightSeconds": 6000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "cairn",
+    "padCenter": 2.75,
+    "padHalfWidth": 0.3,
+    "landSpeedLimit": 350
+  },
+  "parAttempts": 4,
+  "parDv": 251,
+  "solution": {
+    "surfaceAngle": 0.00969627362219072,
+    "velocity": {
+      "x": 217.5822837622984,
+      "y": 9.225523649625883
+    }
+  }
+}

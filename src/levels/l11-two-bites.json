@@ -1,0 +1,67 @@
+{
+  "id": "l11-two-bites",
+  "chapter": 3,
+  "name": "Two Bites",
+  "hint": "One assist will not cover this. Take everything Plumb will give you, spend it climbing to Sextant, and let Sextant do the rest.",
+  "bodies": [
+    {
+      "id": "transit",
+      "name": "Transit",
+      "mass": 4.5e+24,
+      "radius": 5900000,
+      "color": 7043980,
+      "atmosphere": 0.25,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "plumb",
+      "name": "Plumb",
+      "mass": 6e+23,
+      "radius": 3600000,
+      "color": 9340535,
+      "rail": {
+        "parent": "transit",
+        "a": 11500000,
+        "e": 0,
+        "phase": 0
+      }
+    },
+    {
+      "id": "sextant",
+      "name": "Sextant",
+      "mass": 6e+23,
+      "radius": 3600000,
+      "color": 11121858,
+      "rail": {
+        "parent": "transit",
+        "a": 19500000,
+        "e": 0,
+        "phase": 0.8
+      }
+    }
+  ],
+  "startAngle": -2.2,
+  "maxLaunchSpeed": 8000,
+  "escapeRadius": 45000000,
+  "maxFlightSeconds": 37000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": 0,
+    "y": -28000000,
+    "radius": 2000000
+  },
+  "parAttempts": 5,
+  "parDv": 7940,
+  "solution": {
+    "surfaceAngle": -2.171965291370722,
+    "velocity": {
+      "x": 4384.288003627313,
+      "y": -6602.902428819797
+    }
+  }
+}

@@ -1,0 +1,63 @@
+{
+  "id": "l18-corridor",
+  "chapter": 5,
+  "name": "Corridor",
+  "hint": "Porte outweighs Sill nearly three to one, so the gap is not where it looks. Aim wide of the heavy side and let it pull you back onto the line.",
+  "bodies": [
+    {
+      "id": "home",
+      "name": "Anvil",
+      "mass": 1.3e+22,
+      "radius": 1190000,
+      "color": 10134450,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "porte",
+      "name": "Porte",
+      "mass": 2.6e+22,
+      "radius": 1500000,
+      "color": 12876378,
+      "atmosphere": 0.25,
+      "fixed": {
+        "x": 3200000,
+        "y": 1700000
+      }
+    },
+    {
+      "id": "sill",
+      "name": "Sill",
+      "mass": 1e+22,
+      "radius": 1000000,
+      "color": 5929668,
+      "fixed": {
+        "x": 3400000,
+        "y": -1500000
+      }
+    }
+  ],
+  "startAngle": 1,
+  "maxLaunchSpeed": 1600,
+  "escapeRadius": 20000000,
+  "maxFlightSeconds": 15000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": 3320000,
+    "y": -150000,
+    "radius": 200000
+  },
+  "parAttempts": 6,
+  "parDv": 523,
+  "solution": {
+    "surfaceAngle": 1.1926416555294588,
+    "velocity": {
+      "x": 425.78460953229336,
+      "y": 158.47721006072197
+    }
+  }
+}

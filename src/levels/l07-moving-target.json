@@ -1,0 +1,68 @@
+{
+  "id": "l07-moving-target",
+  "chapter": 2,
+  "name": "Moving Target",
+  "hint": "Skiff will not wait for you. The climb out to its orbit takes hours, and it will be most of a lap further round by the time you arrive — aim at the empty sky it is heading for, not at the moon you can see.",
+  "bodies": [
+    {
+      "id": "vantage",
+      "name": "Vantage",
+      "mass": 5.97e+24,
+      "radius": 6370000,
+      "color": 8023760,
+      "atmosphere": 0.35,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn",
+      "mass": 1.5e+21,
+      "radius": 500000,
+      "color": 11577500,
+      "start": true,
+      "rail": {
+        "parent": "vantage",
+        "a": 12000000,
+        "e": 0,
+        "phase": 0
+      }
+    },
+    {
+      "id": "skiff",
+      "name": "Skiff",
+      "mass": 5e+21,
+      "radius": 800000,
+      "color": 14731404,
+      "rail": {
+        "parent": "vantage",
+        "a": 18000000,
+        "e": 0,
+        "phase": 0.75
+      }
+    }
+  ],
+  "startAngle": 0,
+  "maxLaunchSpeed": 2400,
+  "escapeRadius": 180000000,
+  "maxFlightSeconds": 39000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "skiff",
+    "padCenter": -0.99,
+    "padHalfWidth": 0.5,
+    "landSpeedLimit": 1200
+  },
+  "parAttempts": 4,
+  "parDv": 341,
+  "solution": {
+    "surfaceAngle": -0.7563093425308764,
+    "velocity": {
+      "x": 254.14534567851092,
+      "y": 152.32084055982875
+    }
+  }
+}

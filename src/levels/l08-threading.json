@@ -1,0 +1,51 @@
+{
+  "id": "l08-threading",
+  "chapter": 2,
+  "name": "Threading",
+  "hint": "The ring hangs on the far side and Shoal sits square in the straight line to it. A shot aimed through the rock is a shot into the rock — go over its shoulder and let gravity bring you back down onto the ring.",
+  "bodies": [
+    {
+      "id": "lantern",
+      "name": "Lantern",
+      "mass": 7.35e+22,
+      "radius": 1737000,
+      "color": 13152890,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "shoal",
+      "name": "Shoal",
+      "mass": 1.2e+21,
+      "radius": 600000,
+      "color": 7240328,
+      "fixed": {
+        "x": -2800000,
+        "y": 0
+      }
+    }
+  ],
+  "startAngle": 2.7,
+  "maxLaunchSpeed": 2200,
+  "escapeRadius": 50000000,
+  "maxFlightSeconds": 7500,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "gate",
+    "x": -3900000,
+    "y": 0,
+    "radius": 450000
+  },
+  "parAttempts": 4,
+  "parDv": 1968,
+  "solution": {
+    "surfaceAngle": 2.724652887835592,
+    "velocity": {
+      "x": -1704.7101068000638,
+      "y": 147.8671239377296
+    }
+  }
+}

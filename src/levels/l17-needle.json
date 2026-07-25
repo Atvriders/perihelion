@@ -1,0 +1,52 @@
+{
+  "id": "l17-needle",
+  "chapter": 5,
+  "name": "Needle",
+  "hint": "Vigil's pad is a hundred and forty kilometres of level ground, and it does not face you. Come in over the shoulder, not down the nose.",
+  "bodies": [
+    {
+      "id": "home",
+      "name": "Cairn",
+      "mass": 1.3e+22,
+      "radius": 1190000,
+      "color": 9082022,
+      "start": true,
+      "fixed": {
+        "x": 0,
+        "y": 0
+      }
+    },
+    {
+      "id": "vigil",
+      "name": "Vigil",
+      "mass": 1.3e+22,
+      "radius": 1190000,
+      "color": 7328708,
+      "fixed": {
+        "x": 4000000,
+        "y": 0
+      }
+    }
+  ],
+  "startAngle": -0.4,
+  "maxLaunchSpeed": 1400,
+  "escapeRadius": 30000000,
+  "maxFlightSeconds": 15000,
+  "timeScaleDefault": 100,
+  "objective": {
+    "kind": "land",
+    "bodyId": "vigil",
+    "padCenter": 2.2,
+    "padHalfWidth": 0.06,
+    "landSpeedLimit": 1200
+  },
+  "parAttempts": 6,
+  "parDv": 885,
+  "solution": {
+    "surfaceAngle": -0.6302577854423973,
+    "velocity": {
+      "x": 741.9668460843105,
+      "y": 202.6205368454601
+    }
+  }
+}
