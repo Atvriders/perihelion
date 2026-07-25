@@ -6,15 +6,22 @@ import { createSubscriber } from 'svelte/reactivity'
 import { SIM_DT } from './physics/constants'
 import * as V from './physics/vec2'
 import type { Vec2 } from './physics/vec2'
-import type { ShipState } from './physics/types'
+import type { BodySnapshot, ShipState } from './physics/types'
 import type { Contact } from './physics/collide'
+import type { CoastOpts } from './physics/coast'
 import type { PredictOpts } from './physics/predict'
+import type { ThrustCommand, ThrustLevel } from './physics/thrust'
 
 import { LEVELS, SANDBOX, levelById, nextLevel } from './levels/index'
 import type { LevelDef } from './levels/schema'
 
+import { CLUSTER } from './universe'
+import type { UniverseDef } from './universe/schema'
+
 import { World } from './sim/world'
 import type { WorldSnapshot } from './sim/world'
+import { Explorer, LIFTOFF_ALTITUDE } from './sim/explorer'
+import type { ExplorerSnapshot } from './sim/explorer'
 import { SPEED_PER_METRE, launchVectorFromDrag, surfaceAngleFromPoint } from './sim/launch'
 import { starsFor } from './sim/scoring'
 import type { LossReason } from './sim/objectives'
@@ -22,8 +29,10 @@ import type { SimEvent } from './sim/events'
 
 import { emptyProgress, loadProgress, recordWin, saveProgress } from './state/progress'
 import type { Progress } from './state/progress'
+import { emptyDiscovery, loadDiscovery, markVisited, saveDiscovery } from './state/discovery'
+import type { Discovery } from './state/discovery'
 
-import { fitBounds, follow, panBy, screenToWorld, zoomAt } from './render/camera'
+import { fitBounds, follow, panBy, screenToWorld, worldToScreen, zoomAt } from './render/camera'
 import type { Camera } from './render/camera'
 import { createStage } from './render/stage'
 import type { AimOverlay, BurstKind, Stage } from './render/stage'
@@ -35,6 +44,7 @@ import { createSfx } from './audio/sfx'
 import type { SfxCue } from './audio/sfx'
 
 import App from './ui/App.svelte'
+import type { NavMarkerState } from './ui/navMarker'
 import type { Result } from './ui/result'
 
 /*
@@ -53,6 +63,24 @@ import type { Result } from './ui/result'
  * one value per frame and answers with intents. Time warp raises the *number* of
  * fixed `SIM_DT` steps taken per frame and changes nothing else, which is why
  * every warp setting flies the identical path — the same path the forecast drew.
+ *
+ * ─── two modes, one wire ─────────────────────────────────────────────────────
+ *
+ * `mode` chooses which simulation the frame drives, and it is the only branch in
+ * this file that matters:
+ *
+ *     campaign -> World.step(fixed substeps) -> predict       -> Stage.draw(..)
+ *     explore  -> Explorer.step(time budget) -> coastForecast -> Stage.draw(.., null)
+ *
+ * `Explorer` is a sibling of `World`, not a flag on it, and its snapshot is a
+ * superset of `WorldSnapshot` — which is why the renderer, the camera and the
+ * pointer gestures below are shared verbatim and nothing in `render/` knows this
+ * mode exists. The level is passed as `null` in explore so no pad, gate or
+ * altitude floor is drawn over a cluster that has no objective.
+ *
+ * Everything mode-specific is exactly this: which stepper runs, which forecast is
+ * asked for, which keys are live, and how far the camera may zoom. Campaign key
+ * bindings are untouched while `mode === 'campaign'`.
  */
 
 /** How near the start body's surface a press must land to count as an aim, in pixels. */
@@ -63,6 +91,16 @@ const FIT_PADDING = 84
 
 /** How far past the initial framing the camera may zoom out. */
 const ZOOM_OUT_LIMIT = 8
+
+/**
+ * How far past the initial framing the camera may zoom out in explore mode.
+ *
+ * Explore is framed on the *whole cluster* rather than on one system, so this
+ * multiplies an already enormous view — but the cluster spans ~5e11 m while its
+ * smallest moon is 6.5e5 m across, a ratio near a million to one, so no single
+ * scale serves both ends and the range has to be generous at both.
+ */
+const EXPLORE_ZOOM_OUT_LIMIT = 16
 
 /** Zoomed fully in, the start body's radius covers this fraction of the viewport height. */
 const ZOOM_IN_BODY_FRACTION = 0.45
@@ -92,6 +130,44 @@ const WARP_KEYS: Readonly<Record<string, (1 | 5 | 25 | 100) | undefined>> = {
   '4': 100,
 }
 
+/**
+ * Explore's own warp ladder, on `1`–`5`.
+ *
+ * A separate scale rather than a shared one: the campaign's 100x ceiling covers a
+ * transfer inside one system, and explore has to cross 2e11 m between stars. The
+ * two modes never show each other's numbers.
+ */
+const EXPLORE_WARP_KEYS: Readonly<Record<string, (1 | 10 | 100 | 1000 | 10000) | undefined>> = {
+  '1': 1,
+  '2': 10,
+  '3': 100,
+  '4': 1000,
+  '5': 10000,
+}
+
+/** The directional thrust keys, lower-cased. WASD is world-space, not ship-relative. */
+const THRUST_KEYS: ReadonlySet<string> = new Set(['w', 'a', 's', 'd', 'q', 'e'])
+
+/**
+ * The coast forecast's budget.
+ *
+ * Wider than a campaign forecast's in time (a coast can span a star crossing) and
+ * narrower in points, because at cluster scale a 700-point polyline is already
+ * finer than the screen can show.
+ */
+const COAST_OPTS: CoastOpts = { maxSubsteps: 6000, maxPoints: 700 }
+
+/**
+ * The smallest world in the cluster, metres — the zoom-in limit is set from it.
+ *
+ * Read once at module load rather than per frame: the cluster is a static import
+ * and cannot change while the game is running.
+ */
+const SMALLEST_WORLD_RADIUS = CLUSTER.bodies.reduce(
+  (smallest, b) => (b.radius > 0 && b.radius < smallest ? b.radius : smallest),
+  Infinity,
+)
+
 /** Losses that were a collision, and so want the impact sound rather than a warning tone. */
 const IMPACT_REASONS: ReadonlySet<LossReason> = new Set<LossReason>(['hard-impact', 'wrong-body'])
 
@@ -115,6 +191,18 @@ type UiState = {
   warp: 1 | 5 | 25 | 100
   result: Result | null
   progress: Progress
+  /**
+   * The newest explore frame, or null before the cluster has ever been stepped.
+   *
+   * Deliberately *not* cleared on leaving explore mode: the main menu reads
+   * `visited` off it for the `WORLDS n / 37` card, and the screen the UI shows is
+   * the UI's own state, so a frame left standing here is never rendered as a
+   * running game.
+   */
+  explore: ExplorerSnapshot | null
+  exploreWarp: 1 | 10 | 100 | 1000 | 10000
+  /** Where the target mark goes this frame; null when nothing is targeted. */
+  navMarker: NavMarkerState | null
 }
 
 const state: UiState = {
@@ -124,6 +212,9 @@ const state: UiState = {
   warp: 1,
   result: null,
   progress: emptyProgress(),
+  explore: null,
+  exploreWarp: 1,
+  navMarker: null,
 }
 
 let notify: (() => void) | null = null
@@ -138,11 +229,39 @@ function touch(): void {
 
 // ─── session state ───────────────────────────────────────────────────────────
 
+/**
+ * Which simulation the frame loop is driving.
+ *
+ * The campaign and the cluster never run at the same time — one clock, one ship,
+ * one camera — so this is a mode, not a pair of parallel sessions.
+ */
+type Mode = 'campaign' | 'explore'
+
+let mode: Mode = 'campaign'
+
 let stage: Stage | null = null
 let predictor: PredictorHandle | null = null
 /** The level the worker is currently loaded with; see {@link syncPredictorLevel}. */
 let predictorLevel: LevelDef | null = null
+/** The universe the worker is currently loaded with; see {@link syncPredictorUniverse}. */
+let predictorUniverse: UniverseDef | null = null
 let world: World | null = null
+
+/**
+ * The cluster session. Built on first use and kept for the lifetime of the page,
+ * so leaving explore for the menu and coming back resumes the flight rather than
+ * teleporting the ship home.
+ */
+let explorer: Explorer | null = null
+
+/** The persisted discovery log, folded forward on every `landed` / `discovered`. */
+let discovery: Discovery = emptyDiscovery()
+
+/** Keys currently held, lower-cased — only the thrust keys are tracked. */
+const held = new Set<string>()
+
+/** The engine setting `T` toggles. Held here because it survives a landing. */
+let thrustLevel: ThrustLevel = 'gentle'
 
 let camera: Camera = { center: V.ZERO, scale: 1e-6, viewW: 1, viewH: 1 }
 /** The scale the current level was framed at; the zoom-out limit is relative to it. */
@@ -244,6 +363,16 @@ function syncPredictorLevel(level: LevelDef): void {
   if (predictor === null || predictorLevel === level) return
   predictor.setLevel(level)
   predictorLevel = level
+  // One cast of bodies is loaded at a time, and a level has just replaced it.
+  predictorUniverse = null
+}
+
+/** The explore-mode twin of {@link syncPredictorLevel}: same contract, other world. */
+function syncPredictorUniverse(universe: UniverseDef): void {
+  if (predictor === null || predictorUniverse === universe) return
+  predictor.setUniverse(universe)
+  predictorUniverse = universe
+  predictorLevel = null
 }
 
 function requestForecast(ship: ShipState): void {
@@ -253,19 +382,60 @@ function requestForecast(ship: ShipState): void {
   predictor.request(ship, predictOpts(level))
 }
 
-/** Every corner of every body (and of a gate), so the opening shot crops nothing. */
-function framingPoints(snap: WorldSnapshot, level: LevelDef): Vec2[] {
+/**
+ * Ask for the path the ship would fly if it cut thrust now.
+ *
+ * The same worker and the same latest-wins coalescing the campaign uses; only the
+ * job differs — adaptive-stepped, and terminating on nothing but contact or
+ * budget, because explore mode has no escape radius.
+ */
+function requestCoast(ship: ShipState): void {
+  const ex = explorer
+  if (predictor === null || ex === null) return
+  syncPredictorUniverse(ex.universe)
+  predictor.requestCoast(ship, COAST_OPTS)
+}
+
+/**
+ * Every corner of every body (and of a gate), so the opening shot crops nothing.
+ *
+ * `level` is null in explore mode, where there is no objective to frame — just
+ * thirty-seven worlds and the space between them.
+ */
+function framingPoints(snap: WorldSnapshot, level: LevelDef | null): Vec2[] {
   const points: Vec2[] = []
   for (const b of snap.bodies) {
     const r = b.body.radius
     points.push(V.vec(b.pos.x - r, b.pos.y - r), V.vec(b.pos.x + r, b.pos.y + r))
   }
-  const objective = level.objective
-  if (objective.kind === 'gate') {
+  const objective = level?.objective
+  if (objective !== undefined && objective.kind === 'gate') {
     const r = objective.radius
     points.push(V.vec(objective.x - r, objective.y - r), V.vec(objective.x + r, objective.y + r))
   }
   return points
+}
+
+/** Entering explore, the world you are standing on covers this much of the height. */
+const EXPLORE_OPEN_BODY_FRACTION = 0.28
+
+/**
+ * The camera explore mode opens with: centred on the world under the ship,
+ * scaled so that world is actually a world rather than a sub-pixel dot.
+ *
+ * Falls back to the cluster framing if the ship somehow starts nowhere — an
+ * empty view is a poor greeting, but a broken camera is worse.
+ */
+function exploreOpeningCamera(snap: ExplorerSnapshot, clusterFit: Camera): Camera {
+  const home = snap.bodies.find((b) => b.id === snap.landedOn)
+  if (home === undefined || !(home.body.radius > 0)) return clusterFit
+
+  return {
+    center: home.pos,
+    scale: (camera.viewH * EXPLORE_OPEN_BODY_FRACTION) / home.body.radius,
+    viewW: camera.viewW,
+    viewH: camera.viewH,
+  }
 }
 
 /**
@@ -275,8 +445,22 @@ function framingPoints(snap: WorldSnapshot, level: LevelDef): Vec2[] {
  * without losing the system entirely. In: until the start body's radius fills
  * nearly half the viewport, because aiming at a two-pixel disc is not a skill
  * test, it is a nuisance.
+ *
+ * Explore replaces both ends. Out, because the framing it starts from is already
+ * the whole cluster and it still wants room around it; in, because the ship can
+ * be standing on any of thirty-seven worlds rather than one known start body, so
+ * the limit is set from the *smallest* of them and lets every world be filled.
  */
 function zoomLimits(): { min: number; max: number } {
+  if (mode === 'explore') {
+    const min = fitScale / EXPLORE_ZOOM_OUT_LIMIT
+    const max =
+      Number.isFinite(SMALLEST_WORLD_RADIUS) && SMALLEST_WORLD_RADIUS > 0
+        ? (camera.viewH * ZOOM_IN_BODY_FRACTION) / SMALLEST_WORLD_RADIUS
+        : fitScale * ZOOM_IN_FALLBACK
+    return { min, max: Math.max(min, max) }
+  }
+
   const min = fitScale / ZOOM_OUT_LIMIT
   const fallback = { min, max: Math.max(min, fitScale * ZOOM_IN_FALLBACK) }
 
@@ -302,6 +486,40 @@ function startBodyAt(
   return null
 }
 
+/** The world the ship is currently parked on, resolved in this frame. Null while flying. */
+function landedBodyAt(snap: ExplorerSnapshot): BodySnapshot | null {
+  const id = snap.landedOn
+  if (id === null) return null
+  for (const b of snap.bodies) {
+    if (b.id === id) return b
+  }
+  return null
+}
+
+/**
+ * Where a drag-launch would leave from right now, or null if none can be aimed.
+ *
+ * The campaign aims off its one start body while the world is `aiming`; explore
+ * aims off whichever of thirty-seven worlds the ship happens to be standing on.
+ * Both are the same gesture on the same surface, so the pointer handlers below
+ * ask this rather than branching on the mode themselves.
+ */
+function aimAnchor(): { pos: Vec2; radius: number } | null {
+  if (mode === 'explore') {
+    const snap = state.explore
+    if (snap === null || snap.explorePhase !== 'landed') return null
+    const under = landedBodyAt(snap)
+    return under === null ? null : { pos: under.pos, radius: under.body.radius }
+  }
+
+  const level = state.level
+  const snap = state.snap
+  const current = world
+  if (level === null || snap === null || current === null) return null
+  if (current.phase !== 'aiming') return null
+  return startBodyAt(snap, level)
+}
+
 /**
  * Match the camera and the renderer to the window.
  *
@@ -322,6 +540,35 @@ function eventPoint(canvas: HTMLCanvasElement, event: PointerEvent | WheelEvent)
   return V.vec(event.clientX - rect.left, event.clientY - rect.top)
 }
 
+type Aim = { overlay: AimOverlay; velocity: Vec2; surfaceAngle: number }
+
+/**
+ * Where the ship would be released from at `surfaceAngle`, and how hard it may be
+ * thrown — the two mode-dependent inputs to {@link computeAim}.
+ *
+ * The campaign asks the world, which owns the answer. Explore reconstructs it
+ * from the frame, because `Explorer` exposes departure as an action rather than
+ * as a preview; the arithmetic mirrors `Explorer.depart` exactly, so the overlay
+ * draws from the point the ship will actually leave.
+ */
+function aimOrigin(surfaceAngle: number): { from: Vec2; maxSpeed: number } | null {
+  if (mode === 'explore') {
+    const ex = explorer
+    const snap = state.explore
+    if (ex === null || snap === null || snap.explorePhase !== 'landed') return null
+    const under = landedBodyAt(snap)
+    if (under === null) return null
+    return {
+      from: V.add(under.pos, V.fromAngle(surfaceAngle, under.body.radius + LIFTOFF_ALTITUDE)),
+      maxSpeed: ex.universe.maxLaunchSpeed,
+    }
+  }
+
+  const level = state.level
+  if (world === null || level === null) return null
+  return { from: world.aimPreviewState(surfaceAngle, V.ZERO).pos, maxSpeed: level.maxLaunchSpeed }
+}
+
 /**
  * The drag overlay, and the shot releasing right now would commit to.
  *
@@ -331,26 +578,49 @@ function eventPoint(canvas: HTMLCanvasElement, event: PointerEvent | WheelEvent)
  * drag distance, clamped exactly as the speed is — while the arrow tells the
  * truth about direction, including after the horizon clamp has moved it.
  */
-function computeAim(
-  level: LevelDef,
-): { overlay: AimOverlay; velocity: Vec2; surfaceAngle: number } | null {
+function computeAim(): Aim | null {
   const drag = aimDrag
-  if (drag === null || world === null) return null
+  if (drag === null) return null
 
-  const from = world.aimPreviewState(drag.surfaceAngle, V.ZERO).pos
+  const origin = aimOrigin(drag.surfaceAngle)
+  if (origin === null) return null
+
   const { velocity, power } = launchVectorFromDrag(
     drag.startScreen,
     drag.currentScreen,
     1 / camera.scale,
-    level.maxLaunchSpeed,
+    origin.maxSpeed,
     V.fromAngle(drag.surfaceAngle),
   )
-  const to = V.add(from, V.scale(velocity, 1 / SPEED_PER_METRE))
+  const to = V.add(origin.from, V.scale(velocity, 1 / SPEED_PER_METRE))
 
   return {
-    overlay: { from, to, power, valid: power > 0 },
+    overlay: { from: origin.from, to, power, valid: power > 0 },
     velocity,
     surfaceAngle: drag.surfaceAngle,
+  }
+}
+
+/**
+ * The ship state a drag-launch would begin from, so the forecast can be drawn
+ * before the shot is committed. The explore twin of `World.aimPreviewState`.
+ *
+ * The launch velocity is added to the world's own, exactly as `Explorer.launch`
+ * does, so the previewed arc is the arc that will be flown.
+ */
+function exploreAimState(
+  snap: ExplorerSnapshot,
+  surfaceAngle: number,
+  velocity: Vec2,
+): ShipState | null {
+  const under = landedBodyAt(snap)
+  const ship = snap.ship
+  if (under === null || ship === null) return null
+
+  return {
+    pos: V.add(under.pos, V.fromAngle(surfaceAngle, under.body.radius + LIFTOFF_ALTITUDE)),
+    vel: V.add(under.vel, velocity),
+    t: ship.t,
   }
 }
 
@@ -372,6 +642,8 @@ function selectLevel(id: string): void {
 
   play('click')
   clearShotState()
+  releaseThrustKeys()
+  mode = 'campaign'
 
   world = new World(level)
   const snap = world.snapshot()
@@ -420,6 +692,89 @@ function returnToMenu(): void {
   state.result = null
   paused = false
   stage?.setLevel(null)
+  touch()
+}
+
+// ─── explore transitions ─────────────────────────────────────────────────────
+
+/**
+ * The cluster session, built on first use.
+ *
+ * Built once per page rather than once per entry, so leaving for the menu and
+ * coming back resumes the flight where it was. It is also called at boot, purely
+ * so the menu's `WORLDS n / 37` card can read a real discovery count before the
+ * player has ever pressed EXPLORE.
+ */
+function ensureExplorer(): Explorer {
+  if (explorer === null) explorer = new Explorer(CLUSTER, discovery.visited)
+  return explorer
+}
+
+/**
+ * Enter explore mode: frame the whole cluster, point the worker at it, and hand
+ * the frame loop over to the `Explorer`.
+ *
+ * The campaign session is dropped rather than suspended — it is one shot at a
+ * time and re-selecting the mission rebuilds it — while the explore session is
+ * kept, because a flight halfway between two stars is not something to throw
+ * away for a trip to the menu.
+ */
+function enterExplore(): void {
+  play('click')
+  clearShotState()
+  releaseThrustKeys()
+
+  mode = 'explore'
+  world = null
+  state.level = null
+  state.next = null
+  state.snap = null
+  state.result = null
+  state.exploreWarp = 1
+
+  paused = false
+
+  // Follow is ON entering explore, unlike the campaign.
+  //
+  // A mission frames one system and the ship stays roughly in view whatever the
+  // camera does. The cluster spans 5e11 m of mostly nothing, so a single
+  // zoom-to-cursor can put the ship a thousand screens away with no landmark to
+  // navigate back by. Following costs a player who wants a free camera one
+  // keypress; not following costs a lost player their session.
+  following = true
+
+  const ex = ensureExplorer()
+  const snap = ex.snapshot()
+  state.explore = snap
+
+  // The cluster framing sets the zoom-OUT reference, but it is not what we open
+  // on. Across 5e11 m a planet is a hundredth of a pixel, so framing the cluster
+  // would greet a player standing on a world with an empty starfield. Open on
+  // the world under their feet; the cluster is one gesture out.
+  const clusterFit = fitBounds(framingPoints(snap, null), camera.viewW, camera.viewH, FIT_PADDING)
+  fitScale = clusterFit.scale
+  camera = exploreOpeningCamera(snap, clusterFit)
+
+  // Null, emphatically: no pad, no gate, no altitude floor over a cluster that
+  // has no objective to draw them for.
+  stage?.setLevel(null)
+  syncPredictorUniverse(ex.universe)
+  touch()
+}
+
+/**
+ * Leave explore for the menu.
+ *
+ * `state.explore` survives on purpose — see {@link UiState} — and so does the
+ * `Explorer` itself. Nothing needs saving here: the discovery log is written the
+ * moment a world is reached, not on the way out.
+ */
+function exitExplore(): void {
+  clearShotState()
+  releaseThrustKeys()
+  mode = 'campaign'
+  paused = false
+  following = false
   touch()
 }
 
@@ -477,8 +832,64 @@ function routeEvents(events: readonly SimEvent[], level: LevelDef, snap: WorldSn
         state.result = null
         forecast = []
         break
+      case 'landed':
+      case 'discovered':
+        // Explore-only announcements. `World` cannot raise either — it has no
+        // landed state and no discovery log — so reaching here would mean the
+        // campaign had grown a mode it does not have. Named rather than left to
+        // a default case so that adding a third explore event breaks loudly here
+        // instead of being silently swallowed.
+        break
     }
   }
+}
+
+/**
+ * Fan out one frame of explore events.
+ *
+ * Two of them do real work. `landed` is an *arrival* — a burst, a sound, and the
+ * end of the drawn coast — never a failure, whatever the touchdown speed;
+ * `discovered` is a world reached for the first time.
+ *
+ * The discovery log is written on these events and on nothing else. Persisting
+ * per frame would mean a `JSON.stringify` and a synchronous `localStorage` write
+ * sixty times a second for a list that changes a few dozen times in a session.
+ */
+function routeExploreEvents(events: readonly SimEvent[], snap: ExplorerSnapshot): void {
+  let persist = false
+
+  for (const event of events) {
+    switch (event.type) {
+      case 'landed':
+        // The Explorer parks the ship exactly on the contact point, so this is
+        // where the touchdown happened.
+        burstAt(event.hard ? 'crash' : 'land', snap.ship?.pos)
+        play(event.hard ? 'crash' : 'land')
+        forecast = []
+        discovery = markVisited(discovery, event.bodyId)
+        persist = true
+        break
+      case 'discovered':
+        play('gate')
+        discovery = markVisited(discovery, event.bodyId)
+        persist = true
+        break
+      case 'launched':
+        // Sounded inside the gesture that caused it — see `commitLaunch` and the
+        // `L` binding — because a browser will only start an AudioContext there.
+        forecast = []
+        break
+      case 'contact':
+      case 'won':
+      case 'lost':
+      case 'reset':
+        // Campaign-only. `Explorer` raises none of them: nothing in this mode
+        // ends, is scored, or is reset.
+        break
+    }
+  }
+
+  if (persist) saveDiscovery(discovery)
 }
 
 // ─── the frame ───────────────────────────────────────────────────────────────
@@ -493,9 +904,103 @@ function substepsFor(warp: number): number {
   return Math.max(1, Math.round(warp / 60 / SIM_DT))
 }
 
+/**
+ * The commanded acceleration this frame, read straight off the held keys.
+ *
+ * `W` is world **+Y**. The camera flips Y on its way to the screen, so mapping
+ * `W` to −Y here to "match the screen" would flip it twice and send the ship
+ * down. Flipping happens once, in `camera.worldToScreen`, and nowhere else.
+ */
+function currentCommand(): ThrustCommand {
+  let x = 0
+  let y = 0
+  if (held.has('w')) y += 1
+  if (held.has('s')) y -= 1
+  if (held.has('d')) x += 1
+  if (held.has('a')) x -= 1
+
+  // Q is retrograde, E is prograde; holding both is holding neither.
+  const along = (held.has('e') ? 1 : 0) - (held.has('q') ? 1 : 0)
+
+  return {
+    direction: V.vec(x, y),
+    along: along > 0 ? 1 : along < 0 ? -1 : 0,
+    level: thrustLevel,
+  }
+}
+
+/**
+ * Where to draw the target marker this frame, or null when nothing is targeted.
+ *
+ * The camera lives here, not in the UI, so the world-to-screen conversion is
+ * done here and the component is handed a finished answer. `onScreen` is decided
+ * against the live viewport rather than the camera's cached size so a marker
+ * cannot linger inside a stale rectangle after a resize.
+ */
+function navMarkerFor(snap: ExplorerSnapshot): NavMarkerState | null {
+  const id = snap.targetId
+  if (id === null) return null
+
+  const target = snap.bodies.find((b) => b.id === id)
+  if (target === undefined) return null
+
+  const screen = worldToScreen(camera, target.pos)
+  const onScreen =
+    screen.x >= 0 && screen.x <= camera.viewW && screen.y >= 0 && screen.y <= camera.viewH
+
+  return { screen, onScreen, label: target.body.name, distance: snap.targetRange }
+}
+
+/**
+ * One explore frame.
+ *
+ * The same straight line as the campaign's, with three substitutions: a time
+ * budget instead of a step count, a coast forecast instead of a mission
+ * prediction, and `null` where the level would go.
+ */
+function tickExplore(): void {
+  const ex = explorer
+  if (ex === null) return
+
+  ex.setCommand(currentCommand())
+
+  // step(0) still drains the events a launch or a lift-off left pending, so
+  // pausing defers the simulation without swallowing anything.
+  const events = ex.step(paused ? 0 : state.exploreWarp / 60)
+  const snap = ex.snapshot()
+  state.explore = snap
+  state.navMarker = navMarkerFor(snap)
+  routeExploreEvents(events, snap)
+
+  const aim = computeAim()
+
+  if (aim !== null && aimDirty) {
+    // Coalesced to one request per frame, exactly as the campaign's drag is.
+    const preview = exploreAimState(snap, aim.surfaceAngle, aim.velocity)
+    if (preview !== null) requestCoast(preview)
+    aimDirty = false
+  } else if (
+    snap.explorePhase === 'flying' &&
+    snap.ship !== null &&
+    frame % FORECAST_EVERY === 0
+  ) {
+    requestCoast(snap.ship)
+  }
+
+  if (following && snap.ship !== null) camera = follow(camera, snap.ship.pos, FOLLOW_LERP)
+
+  stage?.draw(snap, camera, forecast, aim?.overlay ?? null, null)
+  touch()
+}
+
 function tick(): void {
   requestAnimationFrame(tick)
   frame += 1
+
+  if (mode === 'explore') {
+    tickExplore()
+    return
+  }
 
   const current = world
   const level = state.level
@@ -508,7 +1013,7 @@ function tick(): void {
   state.snap = snap
   routeEvents(events, level, snap)
 
-  const aim = computeAim(level)
+  const aim = computeAim()
 
   if (aim !== null && aimDirty) {
     // Coalesced to one request per frame: a drag outruns the forecast, and the
@@ -574,22 +1079,19 @@ function onPointerDown(canvas: HTMLCanvasElement, event: PointerEvent): void {
     return
   }
 
-  const level = state.level
-  const snap = state.snap
-  const current = world
-  const start = level === null || snap === null ? null : startBodyAt(snap, level)
+  const anchor = aimAnchor()
 
-  if (current !== null && current.phase === 'aiming' && start !== null) {
+  if (anchor !== null) {
     const worldPoint = screenToWorld(camera, point)
     // A grab radius in pixels as well as metres: a moon framed forty pixels
     // across is still a perfectly reasonable thing to press on.
-    const grab = Math.max(start.radius, GRAB_PIXELS / camera.scale)
-    if (V.dist(worldPoint, start.pos) <= grab) {
+    const grab = Math.max(anchor.radius, GRAB_PIXELS / camera.scale)
+    if (V.dist(worldPoint, anchor.pos) <= grab) {
       aimDrag = {
         pointerId: event.pointerId,
         startScreen: point,
         currentScreen: point,
-        surfaceAngle: surfaceAngleFromPoint(worldPoint, start.pos),
+        surfaceAngle: surfaceAngleFromPoint(worldPoint, anchor.pos),
       }
       aimDirty = true
       return
@@ -625,20 +1127,27 @@ function onPointerMove(canvas: HTMLCanvasElement, event: PointerEvent): void {
 }
 
 /** Release: the shot commits, the clock starts, and the attempt is on the record. */
-function commitLaunch(level: LevelDef, drag: AimDrag, releasedAt: Vec2): void {
-  const current = world
+function commitLaunch(drag: AimDrag, releasedAt: Vec2): void {
   aimDrag = { ...drag, currentScreen: releasedAt }
-  const aim = computeAim(level)
+  const aim = computeAim()
   aimDrag = null
   aimDirty = false
   forecast = []
 
-  if (aim === null || current === null) return
+  if (aim === null) return
   // A tap with no drag is not a shot. Leave the world aiming rather than spending
   // an attempt on a zero-velocity launch that just falls over.
   if (!(V.len(aim.velocity) > 0)) return
 
-  current.launch(aim.surfaceAngle, aim.velocity)
+  if (mode === 'explore') {
+    // Nothing is spent and nothing is judged here: in the cluster a drag-launch
+    // is simply the cheapest way off a surface you are already standing on.
+    explorer?.launch(aim.surfaceAngle, aim.velocity)
+  } else {
+    if (world === null) return
+    world.launch(aim.surfaceAngle, aim.velocity)
+  }
+
   // Played here rather than off the `launched` event because this call is inside
   // the gesture, and a browser will only start an AudioContext from one.
   play('launch')
@@ -661,9 +1170,10 @@ function endPointer(canvas: HTMLCanvasElement, pointerId: number): void {
 
 function onPointerUp(canvas: HTMLCanvasElement, event: PointerEvent): void {
   const drag = aimDrag
-  const level = state.level
-  if (drag !== null && drag.pointerId === event.pointerId && level !== null) {
-    commitLaunch(level, drag, eventPoint(canvas, event))
+  if (drag !== null && drag.pointerId === event.pointerId) {
+    // No level check: `computeAim` already answers null in every mode that has
+    // nothing to launch from, so a stray release cannot fire a shot.
+    commitLaunch(drag, eventPoint(canvas, event))
   }
 
   endPointer(canvas, event.pointerId)
@@ -685,7 +1195,7 @@ function onPointerCancel(canvas: HTMLCanvasElement, event: PointerEvent): void {
 
 function onWheel(canvas: HTMLCanvasElement, event: WheelEvent): void {
   event.preventDefault()
-  if (state.level === null) return
+  if (mode !== 'explore' && state.level === null) return
 
   const pixels = event.deltaMode === 1 ? event.deltaY * LINES_TO_PIXELS : event.deltaY
   const limits = zoomLimits()
@@ -708,9 +1218,70 @@ function isUiTarget(event: KeyboardEvent): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || tag === 'BUTTON'
 }
 
+/** Drop every held thrust key, so nothing is left stuck on when the mode changes. */
+function releaseThrustKeys(): void {
+  held.clear()
+}
+
+/**
+ * The explore bindings.
+ *
+ * `Escape` and `Tab` are deliberately absent: `App.svelte` owns both, because
+ * `Escape` has to close the target list before it leaves the mode and only the
+ * UI knows whether that list is open. It calls back through `onExitExplore`, so
+ * there is exactly one path out of here and pressing `Escape` never both closes
+ * a panel and quits.
+ */
+function onExploreKeyDown(event: KeyboardEvent): void {
+  const key = event.key
+  if (key === 'Escape' || key === 'Tab') return
+
+  if (key === ' ' || key === 'Spacebar') {
+    event.preventDefault()
+    paused = !paused
+    return
+  }
+
+  const warp = EXPLORE_WARP_KEYS[key]
+  if (warp !== undefined) {
+    state.exploreWarp = warp
+    touch()
+    return
+  }
+
+  const lower = key.toLowerCase()
+
+  if (THRUST_KEYS.has(lower)) {
+    held.add(lower)
+    return
+  }
+
+  if (lower === 't') {
+    thrustLevel = thrustLevel === 'gentle' ? 'powerful' : 'gentle'
+    play('click')
+    return
+  }
+
+  if (lower === 'l') {
+    const ex = explorer
+    if (ex === null || ex.phase !== 'landed') return
+    ex.liftOff()
+    // Inside the gesture, for the same AudioContext reason as `commitLaunch`.
+    play('launch')
+    return
+  }
+
+  if (lower === 'f') following = !following
+}
+
 function onKeyDown(event: KeyboardEvent): void {
   if (event.repeat || event.metaKey || event.ctrlKey || event.altKey) return
   if (isUiTarget(event)) return
+
+  if (mode === 'explore') {
+    onExploreKeyDown(event)
+    return
+  }
 
   const key = event.key
 
@@ -742,6 +1313,20 @@ function onKeyDown(event: KeyboardEvent): void {
   }
 
   if (key === 'f' || key === 'F') following = !following
+}
+
+/**
+ * Key release, in every mode and from every target.
+ *
+ * Unconditional on purpose. A key pressed on the canvas and released over a
+ * focused button — or pressed in explore and released after `Escape` dropped the
+ * mode — must still come up, or the engine burns forever in a direction nobody is
+ * asking for.
+ */
+function onKeyUp(event: KeyboardEvent): void {
+  const key = event.key
+  if (key.length !== 1) return
+  held.delete(key.toLowerCase())
 }
 
 // ─── boot ────────────────────────────────────────────────────────────────────
@@ -785,10 +1370,30 @@ function mountUi(host: HTMLElement): void {
         subscribe()
         return state.result
       },
+      get explore(): ExplorerSnapshot | null {
+        subscribe()
+        return state.explore
+      },
+      universe: CLUSTER,
+      get exploreWarp(): 1 | 10 | 100 | 1000 | 10000 {
+        subscribe()
+        return state.exploreWarp
+      },
+      get navMarker(): NavMarkerState | null {
+        subscribe()
+        return state.navMarker
+      },
       onSelectLevel: selectLevel,
       onRetry: retry,
       onNext: toNextLevel,
       onMenu: returnToMenu,
+      onExplore: enterExplore,
+      onExitExplore: exitExplore,
+      onSetTarget: (id: string | null): void => {
+        explorer?.setTarget(id)
+        play('click')
+        touch()
+      },
       onSettingsChange: (settings: Progress['settings']): void => {
         state.progress = { ...state.progress, settings: { ...settings } }
         saveProgress(state.progress)
@@ -813,6 +1418,11 @@ async function boot(): Promise<void> {
   const host = requireHost('#app')
 
   state.progress = loadProgress()
+  discovery = loadDiscovery()
+  // Seeded before the shell mounts so the menu's EXPLORE card can print a real
+  // `WORLDS n / 37` on its very first render, rather than zero until the player
+  // has been into the cluster once this session.
+  state.explore = ensureExplorer().snapshot()
   resizeViewport()
 
   // 1. The shell goes up first, so the menu is on screen while WebGL initialises.
@@ -858,6 +1468,10 @@ async function boot(): Promise<void> {
     { passive: false },
   )
   window.addEventListener('keydown', onKeyDown)
+  window.addEventListener('keyup', onKeyUp)
+  // A tab that loses focus never delivers the keyup, so the engine would still be
+  // burning when the player came back.
+  window.addEventListener('blur', releaseThrustKeys)
 
   requestAnimationFrame(tick)
 }

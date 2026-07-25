@@ -1,7 +1,9 @@
 <script lang="ts">
   import { isChapterUnlocked } from '../state/progress'
+  import { CLUSTER } from '../universe'
   import type { LevelRecord, Progress } from '../state/progress'
   import type { LevelDef } from '../levels/schema'
+  import type { UniverseDef } from '../universe/schema'
 
   type Props = {
     /** The campaign, in play order. */
@@ -10,9 +12,23 @@
     sandbox?: LevelDef | null
     progress: Progress
     onSelect: (id: string) => void
+    /** The explorable cluster, named on the EXPLORE card. */
+    universe?: UniverseDef
+    /** Worlds already logged, for the `WORLDS n / m` readout. */
+    visited?: readonly string[]
+    /** Opens explore mode. Never gated on progress — the cluster is always open. */
+    onExplore?: () => void
   }
 
-  let { levels, sandbox = null, progress, onSelect }: Props = $props()
+  let {
+    levels,
+    sandbox = null,
+    progress,
+    onSelect,
+    universe = CLUSTER,
+    visited = [],
+    onExplore = () => {},
+  }: Props = $props()
 
   const MAX_STARS = 3
   const STAR_SLOTS = [0, 1, 2] as const
@@ -99,6 +115,26 @@
   const earnedTotal = $derived(rows.reduce((sum, row) => sum + row.earned, 0))
   const maxTotal = $derived(levels.length * MAX_STARS)
 
+  /** Every world in the cluster — the denominator of the discovery count. */
+  const worldTotal = $derived(universe.bodies.length)
+
+  /** Stars are the bodies nothing carries: they sit on no rail. */
+  const starTotal = $derived(universe.bodies.filter((b) => b.rail === undefined).length)
+
+  /**
+   * Worlds logged, counted against this universe.
+   *
+   * The saved log is filtered and de-duplicated here rather than trusted: a save
+   * carried over from an older cluster must not be able to report more worlds
+   * seen than the cluster contains.
+   */
+  const worldsSeen = $derived.by((): number => {
+    const known = new Set(universe.bodies.map((b) => b.id))
+    const seen = new Set<string>()
+    for (const id of visited) if (known.has(id)) seen.add(id)
+    return seen.size
+  })
+
   function choose(card: Card): void {
     // The button is also `disabled`, but a locked mission must be unreachable by
     // any route — a stray synthetic click included.
@@ -108,6 +144,37 @@
 </script>
 
 <section class="select" aria-label="Mission list">
+  <!--
+    Explore sits above the campaign and outside its lock chain: it is the one
+    entry on this screen that no amount of unsolved missions can close.
+  -->
+  <section class="chapter explore" data-testid="explore-entry" aria-label="Explore mode">
+    <header class="chapter-head">
+      <span class="numeral">✶</span>
+      <h3 class="chapter-title">EXPLORE</h3>
+      <span class="rule" aria-hidden="true"></span>
+      <span class="chapter-score" data-testid="explore-worlds"
+        >WORLDS {worldsSeen} / {worldTotal}</span
+      >
+    </header>
+    <ul class="cards">
+      <li class="wide">
+        <button
+          class="card cluster"
+          data-testid="explore-card"
+          aria-label="Explore {universe.name}"
+          onclick={onExplore}
+        >
+          <span class="index">∞</span>
+          <span class="name">{universe.name}</span>
+          <span class="blurb">
+            {starTotal} stars · {worldTotal} worlds · an engine, and no way to fail
+          </span>
+        </button>
+      </li>
+    </ul>
+  </section>
+
   <header class="select-head">
     <h2>MISSIONS</h2>
     <span class="rule" aria-hidden="true"></span>
@@ -304,6 +371,31 @@
       rgba(107, 131, 166, 0.07) 0 1px,
       transparent 1px 7px
     );
+  }
+
+  /* The one card that is never a mission: a cooler light than the pad-green
+     campaign hairline, so it reads as a different kind of place to go. */
+  .explore .numeral {
+    color: var(--gate);
+  }
+
+  .card.cluster {
+    background: rgba(15, 12, 34, 0.6);
+    border-color: rgba(195, 139, 255, 0.28);
+  }
+
+  .card.cluster::before {
+    content: '';
+    position: absolute;
+    inset: -1px auto -1px -1px;
+    width: 2px;
+    background: var(--gate);
+    opacity: 0.75;
+  }
+
+  .card.cluster:hover {
+    background: rgba(195, 139, 255, 0.1);
+    box-shadow: 0 10px 30px -18px rgba(195, 139, 255, 0.9);
   }
 
   .index {

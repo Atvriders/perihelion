@@ -8,9 +8,13 @@ import {
 import type { PredictRequest, PredictResponse, PredictorMessage } from './predictClient'
 import { predict } from '../physics/predict'
 import type { PredictOpts } from '../physics/predict'
+import { coastForecast } from '../physics/coast'
+import type { CoastOpts } from '../physics/coast'
+import { railStateAt } from '../physics/rails'
 import * as V from '../physics/vec2'
 import type { Body, ShipState } from '../physics/types'
 import type { LevelDef } from '../levels/schema'
+import type { UniverseDef } from '../universe/schema'
 
 const HOME: Body = {
   id: 'home',
@@ -46,6 +50,53 @@ const shot = (speed: number, dir: number): ShipState => ({
   vel: V.fromAngle(dir, speed),
   t: 0,
 })
+
+// --- Explore mode: a two-body universe and the coast forecasts flown in it ---
+
+const STAR: Body = {
+  id: 'star',
+  name: 'Star',
+  mass: 1.99e30,
+  radius: 6.96e8,
+  color: 0xffd27f,
+  fixed: { x: 0, y: 0 },
+}
+
+const ROCK: Body = {
+  id: 'rock',
+  name: 'Rock',
+  mass: 5.97e24,
+  radius: 6.37e6,
+  color: 0x2f7fd4,
+  rail: { parent: 'star', a: 1.2e10, e: 0.02, phase: 0 },
+}
+
+const UNIVERSE: UniverseDef = {
+  id: 'test-cluster',
+  name: 'Test Cluster',
+  bodies: [STAR, ROCK],
+  startBodyId: 'rock',
+  startAngle: Math.PI / 2,
+  maxLaunchSpeed: 12000,
+}
+
+const UNIVERSE_BODIES = bodyMapOf(UNIVERSE.bodies)
+
+const COAST: CoastOpts = { maxSubsteps: 4000 }
+
+/**
+ * A ship five metres off Rock's surface, climbing straight up at `speed`
+ * *relative to Rock* — so it carries the world's own orbital velocity, exactly
+ * as a lift-off does.
+ */
+const lob = (speed: number): ShipState => {
+  const rock = railStateAt(ROCK, UNIVERSE_BODIES, 0)
+  return {
+    pos: V.add(rock.pos, V.fromAngle(0, ROCK.radius + 5)),
+    vel: V.add(rock.vel, V.fromAngle(0, speed)),
+    t: 0,
+  }
+}
 
 type PredictMessage = Extract<PredictorMessage, { kind: 'predict' }>
 
@@ -304,5 +355,216 @@ describe('createPredictor', () => {
     expect(got!.seq).toBe(1)
     expect(got!.points).toEqual(direct.points)
     expect(got!.end).toEqual(direct.end)
+  })
+})
+
+describe('handleRequest (coast)', () => {
+  it('treats a request that names no kind as a mission', () => {
+    // Back-compat: the request type gained a discriminant, and a message posted
+    // without one — by an older build, or by a caller written before the split —
+    // must still be answered as the campaign forecast it has always been.
+    const ship = shot(500, Math.PI / 2)
+    const bodies = bodyMapOf(LEVEL.bodies)
+
+    const bare = handleRequest({ seq: 9, ship, opts: OPTS }, bodies)
+    const named = handleRequest({ kind: 'mission', seq: 9, ship, opts: OPTS }, bodies)
+    const direct = predict(ship, bodies, OPTS)
+
+    expect(bare).toEqual(named)
+    expect(bare.points).toEqual(direct.points)
+    expect(bare.end).toEqual(direct.end)
+  })
+
+  it('returns exactly the points coastForecast returns for the same ship and options', () => {
+    const ship = lob(2000)
+    const res = handleRequest({ kind: 'coast', seq: 4, ship, opts: COAST }, UNIVERSE_BODIES)
+    const direct = coastForecast(ship, UNIVERSE_BODIES, COAST)
+
+    expect(res.seq).toBe(4)
+    expect(res.points).toEqual(direct.points)
+  })
+
+  it('sends only the drawable polyline for a coast, not the whole forecast', () => {
+    const res = handleRequest({ kind: 'coast', seq: 1, ship: lob(2000), opts: COAST }, UNIVERSE_BODIES)
+    expect(Object.keys(res).sort()).toEqual(['end', 'points', 'seq'])
+  })
+
+  it('ends a coast on the body it touches, at the point the path stops', () => {
+    const ship = lob(2000)
+    const direct = coastForecast(ship, UNIVERSE_BODIES, COAST)
+    expect(direct.contactBodyId).toBe('rock')
+
+    const res = handleRequest({ kind: 'coast', seq: 1, ship, opts: COAST }, UNIVERSE_BODIES)
+    expect(res.end.kind).toBe('contact')
+    if (res.end.kind !== 'contact') throw new Error('unreachable')
+
+    const last = res.points[res.points.length - 1]
+    expect(res.end.contact.bodyId).toBe('rock')
+    expect(res.end.contact.point).toEqual(last)
+    expect(res.end.t).toBe(direct.seconds)
+
+    // The reported bearing is measured against where Rock actually is at the
+    // moment of contact, not where it was when the forecast started.
+    const rock = railStateAt(ROCK, UNIVERSE_BODIES, direct.seconds)
+    expect(V.dist(last, rock.pos)).toBeCloseTo(ROCK.radius, 0)
+    expect(res.end.contact.surfaceAngle).toBeCloseTo(V.angle(V.sub(last, rock.pos)), 12)
+
+    // A coast forecast draws where the path ends, not how fast it arrives:
+    // explore mode has no landing limit, and the live sim measures the real
+    // impact speed at the real contact.
+    expect(res.end.contact.relSpeed).toBe(0)
+  })
+
+  it('ends a coast on its budget when the path is still flying, and never on escape', () => {
+    const ship = lob(20000) // far above escape speed from Rock
+    const opts: CoastOpts = { maxSubsteps: 120 }
+    const direct = coastForecast(ship, UNIVERSE_BODIES, opts)
+    expect(direct.contactBodyId).toBeNull()
+
+    const res = handleRequest({ kind: 'coast', seq: 2, ship, opts }, UNIVERSE_BODIES)
+    expect(res.end).toEqual({ kind: 'budget', t: direct.seconds })
+  })
+})
+
+describe('createRequestHandler (the coast side)', () => {
+  it('answers a coast request once a universe has been received', () => {
+    const out: PredictResponse[] = []
+    const handle = createRequestHandler((r) => out.push(r))
+
+    handle({ kind: 'universe', universe: UNIVERSE })
+    handle({ kind: 'predict', req: { kind: 'coast', seq: 3, ship: lob(2000), opts: COAST } })
+
+    expect(out).toHaveLength(1)
+    expect(out[0].seq).toBe(3)
+    expect(out[0].end.kind).toBe('contact')
+  })
+
+  it('ignores a coast request that arrives before any cast', () => {
+    const out: PredictResponse[] = []
+    const handle = createRequestHandler((r) => out.push(r))
+
+    handle({ kind: 'predict', req: { kind: 'coast', seq: 1, ship: lob(2000), opts: COAST } })
+
+    expect(out).toEqual([])
+  })
+
+  it('forecasts against a universe that replaces a level', () => {
+    const out: PredictResponse[] = []
+    const handle = createRequestHandler((r) => out.push(r))
+
+    handle({ kind: 'level', level: LEVEL })
+    handle({ kind: 'universe', universe: UNIVERSE })
+    handle({ kind: 'predict', req: { kind: 'coast', seq: 1, ship: lob(2000), opts: COAST } })
+
+    // 'rock' exists only in the universe, so naming it proves the newer cast won.
+    expect(out[0].end.kind).toBe('contact')
+    if (out[0].end.kind !== 'contact') throw new Error('unreachable')
+    expect(out[0].end.contact.bodyId).toBe('rock')
+  })
+
+  it('still answers a mission against a level after the split', () => {
+    const out: PredictResponse[] = []
+    const handle = createRequestHandler((r) => out.push(r))
+
+    handle({ kind: 'level', level: LEVEL })
+    handle({ kind: 'predict', req: { kind: 'mission', seq: 5, ship: shot(500, Math.PI / 2), opts: OPTS } })
+
+    expect(out).toHaveLength(1)
+    expect(out[0].end.kind).toBe('contact')
+  })
+})
+
+describe('createPredictor (coast)', () => {
+  it('refuses to coast before a universe is set', () => {
+    const w = fakeWorker()
+    const p = createPredictor(() => asWorker(w))
+    expect(() => p.requestCoast(lob(2000), COAST)).toThrow(/setUniverse/)
+    expect(w.posted).toEqual([])
+  })
+
+  it('sends the universe once and stamps coast requests with the shared rising sequence', () => {
+    const w = fakeWorker()
+    const p = createPredictor(() => asWorker(w))
+
+    p.setUniverse(UNIVERSE)
+    p.requestCoast(lob(2000), COAST)
+    p.requestCoast(lob(1000), COAST)
+
+    expect(w.posted[0]).toEqual({ kind: 'universe', universe: UNIVERSE })
+    const reqs = predictMessages(w.posted)
+    expect(reqs.map((m) => m.req.seq)).toEqual([1, 2])
+    expect(reqs.map((m) => m.req.kind)).toEqual(['coast', 'coast'])
+    expect(reqs[0].req.opts).toEqual(COAST)
+  })
+
+  it('marks a mission request as one, now that requests carry a kind', () => {
+    const w = fakeWorker()
+    const p = createPredictor(() => asWorker(w))
+
+    p.setLevel(LEVEL)
+    p.request(shot(500, Math.PI / 2), OPTS)
+
+    expect(predictMessages(w.posted)[0].req.kind).toBe('mission')
+  })
+
+  it('keeps the newest coast result and drops one that arrives out of order', () => {
+    const w = fakeWorker()
+    const p = createPredictor(() => asWorker(w))
+    const seen: number[] = []
+    p.onResult((r) => seen.push(r.seq))
+
+    p.setUniverse(UNIVERSE)
+    p.requestCoast(lob(2000), COAST)
+    p.requestCoast(lob(1000), COAST)
+
+    w.deliver(emptyResponse(2))
+    w.deliver(emptyResponse(1))
+
+    expect(p.latest()?.seq).toBe(2)
+    expect(seen).toEqual([2])
+  })
+
+  it('discards a result computed against a cast the universe has since replaced', () => {
+    const w = fakeWorker()
+    const p = createPredictor(() => asWorker(w))
+
+    p.setLevel(LEVEL)
+    p.request(shot(500, Math.PI / 2), OPTS)
+    p.setUniverse(UNIVERSE)
+
+    w.deliver(emptyResponse(1))
+    expect(p.latest()).toBeNull()
+
+    p.requestCoast(lob(2000), COAST)
+    w.deliver(emptyResponse(2))
+    expect(p.latest()?.seq).toBe(2)
+  })
+
+  it('refuses to coast after dispose, and refuses to load a universe too', () => {
+    const w = fakeWorker()
+    const p = createPredictor(() => asWorker(w))
+    p.setUniverse(UNIVERSE)
+
+    p.dispose()
+
+    expect(() => p.requestCoast(lob(2000), COAST)).toThrow(/disposed/)
+    expect(() => p.setUniverse(UNIVERSE)).toThrow(/disposed/)
+  })
+
+  it('round-trips a coast request through the real worker-side handler', () => {
+    const w = fakeWorker()
+    w.onPost = createRequestHandler((r) => w.deliver(r))
+    const p = createPredictor(() => asWorker(w))
+
+    const ship = lob(2000)
+    p.setUniverse(UNIVERSE)
+    p.requestCoast(ship, COAST)
+
+    const direct = coastForecast(ship, UNIVERSE_BODIES, COAST)
+    const got = p.latest()
+    expect(got).not.toBeNull()
+    expect(got!.seq).toBe(1)
+    expect(got!.points).toEqual(direct.points)
+    expect(got!.end.kind).toBe('contact')
   })
 })

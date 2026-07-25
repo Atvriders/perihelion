@@ -259,19 +259,33 @@ function readBody(v: unknown, index: number, errors: Errors): Body | null {
   }
 }
 
-function readBodies(v: unknown, errors: Errors): Body[] {
-  if (!Array.isArray(v)) {
-    errors.push(`bodies: expected an array of bodies, got ${show(v)}`)
-    return []
+/**
+ * Validates a raw body array against the rules every world shares, whatever
+ * kind of world it is: each body's own shape, unique ids, exactly one body
+ * `fixed` at the origin, and rail parents that actually resolve. Bodies fixed
+ * somewhere other than the origin are legal — the explore-mode cluster has four.
+ *
+ * Campaign-only rules do **not** live here. `validateLevel` still owns
+ * "exactly one body with `start: true`", because a `UniverseDef` names its
+ * starting world with `startBodyId` instead of a per-body flag.
+ *
+ * Errors are appended to `errors` rather than thrown, so a caller collects
+ * every problem in one pass. Returns `null` when the value is not a usable
+ * array at all — an error has already been recorded in that case.
+ */
+export function validateBodyList(raw: unknown, errors: Errors): Body[] | null {
+  if (!Array.isArray(raw)) {
+    errors.push(`bodies: expected an array of bodies, got ${show(raw)}`)
+    return null
   }
-  if (v.length === 0) {
+  if (raw.length === 0) {
     errors.push('bodies: must contain at least one body')
-    return []
+    return null
   }
 
   const bodies: Body[] = []
-  for (let i = 0; i < v.length; i++) {
-    const body = readBody(v[i], i, errors)
+  for (let i = 0; i < raw.length; i++) {
+    const body = readBody(raw[i], i, errors)
     if (body !== null) bodies.push(body)
   }
 
@@ -284,11 +298,6 @@ function readBodies(v: unknown, errors: Errors): Body[] {
   }
   for (const dup of duplicates) {
     errors.push(`bodies: duplicate body id ${show(dup)}`)
-  }
-
-  const starts = bodies.filter((b) => b.start === true)
-  if (starts.length !== 1) {
-    errors.push(`bodies: expected exactly one body with start: true, found ${starts.length}`)
   }
 
   const atOrigin = bodies.filter((b) => b.fixed !== undefined && b.fixed.x === 0 && b.fixed.y === 0)
@@ -393,7 +402,14 @@ export function validateLevel(raw: unknown): ValidationResult {
   const chapter = readChapter(raw, errors)
   const name = readName(raw, 'name', 'name', errors)
   const hint = readText(raw, 'hint', 'hint', errors)
-  const bodies = readBodies(raw.bodies, errors)
+  const bodies = validateBodyList(raw.bodies, errors) ?? []
+
+  // Campaign-only: a level launches from a flagged body, a universe does not.
+  const starts = bodies.filter((b) => b.start === true)
+  if (starts.length !== 1) {
+    errors.push(`bodies: expected exactly one body with start: true, found ${starts.length}`)
+  }
+
   const startAngle = readNumber(raw, 'startAngle', 'startAngle', errors)
   const maxLaunchSpeed = readPositive(raw, 'maxLaunchSpeed', 'maxLaunchSpeed', errors)
   const escapeRadius = readPositive(raw, 'escapeRadius', 'escapeRadius', errors)

@@ -4,6 +4,7 @@ import { snapshotAt } from './rails'
 import type { BodyMap } from './rails'
 import type { BodySnapshot, ShipState } from './types'
 import * as V from './vec2'
+import type { Vec2 } from './vec2'
 
 /**
  * One velocity-Verlet step against two already-resolved snapshots.
@@ -60,4 +61,38 @@ export function stepShipN(ship: ShipState, bodies: BodyMap, n: number, dt: numbe
     snap = next
   }
   return s
+}
+
+/**
+ * Advance the ship one step of `dt` seconds with a constant commanded
+ * acceleration `thrust` (m/s^2, world space) added on top of gravity.
+ *
+ * Explore mode only — the campaign has no engine. The same velocity-Verlet as
+ * `stepShip`, with `thrust` folded into the acceleration at *both* half-steps,
+ * which is what keeps the scheme second-order under a constant burn: in free
+ * space it reproduces `½at²` exactly.
+ *
+ * The six lines below are deliberately duplicated from `stepWithSnapshots`
+ * rather than shared. Every campaign path funnels through that one function and
+ * its arithmetic order is the campaign's bit-identical-replay contract; routing
+ * it through an extra vector add to serve a mode the campaign never enters is
+ * not a trade worth making. A test pins `stepShipThrust(s, b, ZERO, dt)` as
+ * bit-identical to `stepShip(s, b, dt)`, which is the guardrail that this
+ * duplication stayed faithful.
+ *
+ * The input state is never mutated; a fresh `ShipState` comes back.
+ */
+export function stepShipThrust(
+  ship: ShipState,
+  bodies: BodyMap,
+  thrust: Vec2,
+  dt: number = SIM_DT,
+): ShipState {
+  const snapNow = snapshotAt(bodies, ship.t)
+  const snapNext = snapshotAt(bodies, ship.t + dt)
+  const a0 = V.add(gravityAt(ship.pos, snapNow), thrust)
+  const pos = V.add(V.add(ship.pos, V.scale(ship.vel, dt)), V.scale(a0, 0.5 * dt * dt))
+  const a1 = V.add(gravityAt(pos, snapNext), thrust)
+  const vel = V.add(ship.vel, V.scale(V.add(a0, a1), 0.5 * dt))
+  return { pos, vel, t: ship.t + dt }
 }

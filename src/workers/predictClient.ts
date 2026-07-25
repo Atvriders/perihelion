@@ -1,17 +1,48 @@
+import { coastForecast } from '../physics/coast'
+import type { CoastForecast, CoastOpts } from '../physics/coast'
 import { predict } from '../physics/predict'
 import type { PredictEnd, PredictOpts } from '../physics/predict'
+import { snapshotAt } from '../physics/rails'
 import type { BodyMap } from '../physics/rails'
 import type { Body, ShipState } from '../physics/types'
+import * as V from '../physics/vec2'
 import type { Vec2 } from '../physics/vec2'
 import type { LevelDef } from '../levels/schema'
+import type { UniverseDef } from '../universe/schema'
 
-/** One forecast job: fly `ship` forward under `opts` and report back under `seq`. */
-export type PredictRequest = {
+/**
+ * A campaign forecast: the one ballistic shot, judged against the level's escape
+ * radius exactly as the flight will be.
+ *
+ * `kind` is optional purely for back-compat. Requests carried no discriminant
+ * before explore mode existed, and a message can outlive the build that posted
+ * it — a request that names no kind is a mission, which is what it always was.
+ * Every request this client posts names its kind explicitly.
+ */
+export type MissionRequest = {
+  kind?: 'mission'
   /** Monotonic per-client counter. The client uses it to spot stale answers. */
   seq: number
   ship: ShipState
   opts: PredictOpts
 }
+
+/**
+ * An explore forecast: the path the ship would fly if it cut thrust now.
+ *
+ * Adaptive-stepped rather than fixed-step, because a coast can span a star
+ * crossing, and terminating on nothing but contact or budget, because explore
+ * mode has no escape radius and no way to lose a ship.
+ */
+export type CoastRequest = {
+  kind: 'coast'
+  seq: number
+  ship: ShipState
+  opts: CoastOpts
+}
+
+/** One forecast job: fly `ship` forward under `opts` and report back under `seq`. */
+export type PredictRequest = MissionRequest | CoastRequest
 
 /**
  * The answer to one job.
@@ -32,7 +63,9 @@ export type PredictResponse = {
 export type PredictorMessage =
   /** Load a level's cast of bodies; replaces whatever was loaded before. */
   | { kind: 'level'; level: LevelDef }
-  /** Forecast one shot against the loaded level. */
+  /** Load a universe's cast of bodies; replaces whatever was loaded before. */
+  | { kind: 'universe'; universe: UniverseDef }
+  /** Forecast one shot against the loaded cast. */
   | { kind: 'predict'; req: PredictRequest }
 
 /** Index a level's bodies by id, which is the form every physics entry point wants. */
@@ -43,14 +76,61 @@ export function bodyMapOf(bodies: readonly Body[]): BodyMap {
 }
 
 /**
+ * Fold a coast forecast into the response shape the renderer and HUD already read.
+ *
+ * Two deliberate differences from a mission end, both forced by what a coast
+ * actually knows:
+ *
+ * - `t` is the *span* of the forecast in seconds, not an absolute sim time. A
+ *   coast is always measured from where the ship is right now, so "impact in
+ *   40 s" is the useful number; absolute time is `ship.t + t` if it is ever
+ *   wanted.
+ * - `relSpeed` is 0. `coastForecast` reports where a path ends, not how fast it
+ *   arrives, and explore mode has no landing limit to judge a speed against —
+ *   the live `Explorer` measures the real impact speed at the real contact.
+ *   Reporting an invented number here would be worse than reporting none.
+ *
+ * The bearing, though, is real: it is measured against where that body actually
+ * is at the moment of contact, which is not where it was when the forecast began.
+ */
+function coastEnd(f: CoastForecast, ship: ShipState, bodies: BodyMap): PredictEnd {
+  if (f.contactBodyId === null) return { kind: 'budget', t: f.seconds }
+
+  // `coastForecast` always emits at least the starting point and decimation
+  // never drops an endpoint, so the last point is the point of contact.
+  const point = f.points[f.points.length - 1]
+  const hit = snapshotAt(bodies, ship.t + f.seconds).find((b) => b.id === f.contactBodyId)
+
+  return {
+    kind: 'contact',
+    contact: {
+      bodyId: f.contactBodyId,
+      point,
+      surfaceAngle: hit === undefined ? 0 : V.angle(V.sub(point, hit.pos)),
+      relSpeed: 0,
+    },
+    t: f.seconds,
+  }
+}
+
+/**
  * Run one forecast job.
  *
  * This is the whole of the worker's work, kept as a plain function so it can be
- * tested in-process without spawning anything. It calls the same `predict` the
- * main thread would call, so moving prediction off-thread changes when the
- * answer arrives and nothing about what the answer is.
+ * tested in-process without spawning anything. It calls the same `predict` — or,
+ * for explore mode, the same `coastForecast` — the main thread would call, so
+ * moving prediction off-thread changes when the answer arrives and nothing about
+ * what the answer is.
+ *
+ * A request with no `kind` is a mission, so the campaign's traffic is answered
+ * bit for bit as it was before explore mode existed.
  */
 export function handleRequest(req: PredictRequest, bodies: BodyMap): PredictResponse {
+  if (req.kind === 'coast') {
+    const f = coastForecast(req.ship, bodies, req.opts)
+    return { seq: req.seq, points: f.points, end: coastEnd(f, req.ship, bodies) }
+  }
+
   const p = predict(req.ship, bodies, req.opts)
   return { seq: req.seq, points: p.points, end: p.end }
 }
@@ -59,8 +139,12 @@ export function handleRequest(req: PredictRequest, bodies: BodyMap): PredictResp
  * Build the worker's message pump: feed it inbound messages, it calls `post`
  * with each response.
  *
- * A request that arrives before any level is dropped rather than answered with a
- * guess — the client posts the level before it will post a request, so this can
+ * One cast of bodies is loaded at a time, from a level or from a universe, and
+ * the newer one wins — the worker forecasts against whichever world the player
+ * is currently in, and never against a mixture of the two.
+ *
+ * A request that arrives before any cast is dropped rather than answered with a
+ * guess — the client posts the world before it will post a request, so this can
  * only happen to a message that has outlived its sender.
  */
 export function createRequestHandler(post: (response: PredictResponse) => void): (message: PredictorMessage) => void {
@@ -71,6 +155,10 @@ export function createRequestHandler(post: (response: PredictResponse) => void):
       bodies = bodyMapOf(message.level.bodies)
       return
     }
+    if (message.kind === 'universe') {
+      bodies = bodyMapOf(message.universe.bodies)
+      return
+    }
     if (bodies === null) return
     post(handleRequest(message.req, bodies))
   }
@@ -79,8 +167,12 @@ export function createRequestHandler(post: (response: PredictResponse) => void):
 export type PredictorHandle = {
   /** Load (or replace) the level the worker predicts against. Invalidates results still in flight. */
   setLevel(level: LevelDef): void
-  /** Queue a forecast. Throws if no level has been set, or if the handle has been disposed. */
+  /** Load (or replace) the universe the worker forecasts against. Invalidates results still in flight. */
+  setUniverse(universe: UniverseDef): void
+  /** Queue a mission forecast. Throws if no world has been loaded, or if the handle has been disposed. */
   request(ship: ShipState, opts: PredictOpts): void
+  /** Queue a coast forecast. Throws if no world has been loaded, or if the handle has been disposed. */
+  requestCoast(ship: ShipState, opts: CoastOpts): void
   /** Subscribe to fresh results. Listeners are called in registration order. */
   onResult(cb: (r: PredictResponse) => void): void
   /** The newest result received, or null if none has arrived for the current level. */
@@ -106,8 +198,10 @@ function isPredictResponse(v: unknown): v is PredictResponse {
  * sequence number it has accepted and silently drops anything older — the arc
  * only ever moves forward.
  *
- * `setLevel` raises the same barrier to the current counter: an answer computed
- * against the previous level is not merely stale, it is about the wrong world.
+ * `setLevel` and `setUniverse` raise the same barrier to the current counter: an
+ * answer computed against the previous world is not merely stale, it is about
+ * the wrong world. The two share one sequence counter and one barrier, so
+ * leaving the campaign for explore mode invalidates everything still in flight.
  *
  * The worker is injected via `makeWorker` so tests can hand in a fake and never
  * spawn a thread. In `main.ts` the real one is
@@ -121,7 +215,8 @@ export function createPredictor(makeWorker: () => Worker): PredictorHandle {
   /** Nothing at or below this sequence number is accepted any more. */
   let barrier = 0
   let latestResponse: PredictResponse | null = null
-  let hasLevel = false
+  /** True once a level or a universe has been posted: the worker has a cast to fly against. */
+  let hasWorld = false
   let disposed = false
 
   worker.onmessage = (event: MessageEvent<unknown>): void => {
@@ -137,17 +232,32 @@ export function createPredictor(makeWorker: () => Worker): PredictorHandle {
   return {
     setLevel(level: LevelDef): void {
       if (disposed) throw new Error('predictor: handle has been disposed')
-      hasLevel = true
+      hasWorld = true
       barrier = seq
       latestResponse = null
       worker.postMessage({ kind: 'level', level } satisfies PredictorMessage)
     },
 
+    setUniverse(universe: UniverseDef): void {
+      if (disposed) throw new Error('predictor: handle has been disposed')
+      hasWorld = true
+      barrier = seq
+      latestResponse = null
+      worker.postMessage({ kind: 'universe', universe } satisfies PredictorMessage)
+    },
+
     request(ship: ShipState, opts: PredictOpts): void {
       if (disposed) throw new Error('predictor: handle has been disposed')
-      if (!hasLevel) throw new Error('predictor: setLevel() must be called before request()')
+      if (!hasWorld) throw new Error('predictor: setLevel() must be called before request()')
       seq += 1
-      worker.postMessage({ kind: 'predict', req: { seq, ship, opts } } satisfies PredictorMessage)
+      worker.postMessage({ kind: 'predict', req: { kind: 'mission', seq, ship, opts } } satisfies PredictorMessage)
+    },
+
+    requestCoast(ship: ShipState, opts: CoastOpts): void {
+      if (disposed) throw new Error('predictor: handle has been disposed')
+      if (!hasWorld) throw new Error('predictor: setUniverse() must be called before requestCoast()')
+      seq += 1
+      worker.postMessage({ kind: 'predict', req: { kind: 'coast', seq, ship, opts } } satisfies PredictorMessage)
     },
 
     onResult(cb: (r: PredictResponse) => void): void {
@@ -161,7 +271,7 @@ export function createPredictor(makeWorker: () => Worker): PredictorHandle {
     dispose(): void {
       if (disposed) return
       disposed = true
-      hasLevel = false
+      hasWorld = false
       latestResponse = null
       listeners.length = 0
       worker.onmessage = null

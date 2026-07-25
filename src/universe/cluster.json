@@ -1,0 +1,320 @@
+{
+  "id": "lantern-cluster",
+  "name": "The Lantern Cluster",
+  "startBodyId": "harbor",
+  "startAngle": 1.5707963267948966,
+  "maxLaunchSpeed": 12000,
+  "bodies": [
+    {
+      "id": "lantern",
+      "name": "Lantern",
+      "mass": 1.99e30,
+      "radius": 6.96e8,
+      "color": 16765567,
+      "fixed": { "x": 0, "y": 0 }
+    },
+    {
+      "id": "cinder",
+      "name": "Cinder",
+      "mass": 2.8e23,
+      "radius": 2.4e6,
+      "color": 16739133,
+      "rail": { "parent": "lantern", "a": 4.6e9, "e": 0.06, "phase": 0.35 }
+    },
+    {
+      "id": "verity",
+      "name": "Verity",
+      "mass": 3.9e24,
+      "radius": 5.6e6,
+      "color": 13214247,
+      "atmosphere": 0.3,
+      "rail": { "parent": "lantern", "a": 8.4e9, "e": 0.09, "phase": 2.15 }
+    },
+    {
+      "id": "harbor",
+      "name": "Harbor",
+      "mass": 7.4e24,
+      "radius": 6.9e6,
+      "color": 3112916,
+      "atmosphere": 0.62,
+      "rail": { "parent": "lantern", "a": 1.35e10, "e": 0.02, "phase": 4.02 }
+    },
+    {
+      "id": "cormorant",
+      "name": "Cormorant",
+      "mass": 1.4e27,
+      "radius": 6.6e7,
+      "color": 14262363,
+      "atmosphere": 0.8,
+      "rail": { "parent": "lantern", "a": 2.1e10, "e": 0.05, "phase": 5.51 }
+    },
+    {
+      "id": "tallow",
+      "name": "Tallow",
+      "mass": 6.5e22,
+      "radius": 1.7e6,
+      "color": 9075307,
+      "rail": { "parent": "cormorant", "a": 2.6e8, "e": 0.01, "phase": 0.6 }
+    },
+    {
+      "id": "wick",
+      "name": "Wick",
+      "mass": 2.2e22,
+      "radius": 1.1e6,
+      "color": 4868693,
+      "rail": { "parent": "cormorant", "a": 4.6e8, "e": 0.04, "phase": 3.4 }
+    },
+    {
+      "id": "thimble",
+      "name": "Thimble",
+      "mass": 9.5e25,
+      "radius": 2.3e7,
+      "color": 12576511,
+      "rail": { "parent": "lantern", "a": 2.85e10, "e": 0.12, "phase": 1.28 }
+    },
+    {
+      "id": "mote",
+      "name": "Mote",
+      "mass": 8.0e21,
+      "radius": 6.5e5,
+      "color": 12576511,
+      "rail": { "parent": "thimble", "a": 1.4e8, "e": 0.0, "phase": 1.9 }
+    },
+    {
+      "id": "sable",
+      "name": "Sable",
+      "mass": 3.4e22,
+      "radius": 1.35e6,
+      "color": 4868693,
+      "rail": { "parent": "thimble", "a": 2.4e8, "e": 0.03, "phase": 5.05, "retrograde": true }
+    },
+
+    {
+      "id": "ember",
+      "name": "Ember",
+      "mass": 4.0e29,
+      "radius": 2.5e8,
+      "color": 16743004,
+      "fixed": { "x": 1.9e11, "y": 0.4e11 }
+    },
+    {
+      "id": "forge",
+      "name": "Forge",
+      "mass": 5.5e23,
+      "radius": 3.1e6,
+      "color": 16739133,
+      "rail": { "parent": "ember", "a": 4.2e9, "e": 0.03, "phase": 2.6 }
+    },
+    {
+      "id": "bellows",
+      "name": "Bellows",
+      "mass": 3.1e24,
+      "radius": 5.2e6,
+      "color": 4868693,
+      "rail": { "parent": "ember", "a": 9.6e9, "e": 0.14, "phase": 0.15 }
+    },
+    {
+      "id": "cinnabar",
+      "name": "Cinnabar",
+      "mass": 5.6e26,
+      "radius": 5.1e7,
+      "color": 5223336,
+      "atmosphere": 0.78,
+      "rail": { "parent": "ember", "a": 2.55e10, "e": 0.07, "phase": 4.4 }
+    },
+    {
+      "id": "ashling",
+      "name": "Ashling",
+      "mass": 4.5e22,
+      "radius": 1.5e6,
+      "color": 12576511,
+      "rail": { "parent": "cinnabar", "a": 3.2e8, "e": 0.02, "phase": 1.1 }
+    },
+    {
+      "id": "smelt",
+      "name": "Smelt",
+      "mass": 9.5e22,
+      "radius": 2.0e6,
+      "color": 9075307,
+      "rail": { "parent": "cinnabar", "a": 6.4e8, "e": 0.05, "phase": 4.85 }
+    },
+
+    {
+      "id": "corvus",
+      "name": "Corvus",
+      "mass": 5.5e30,
+      "radius": 1.6e9,
+      "color": 12376319,
+      "fixed": { "x": -2.2e11, "y": 1.1e11 }
+    },
+    {
+      "id": "rook",
+      "name": "Rook",
+      "mass": 1.8e24,
+      "radius": 4.4e6,
+      "color": 9075307,
+      "rail": { "parent": "corvus", "a": 5.8e9, "e": 0.11, "phase": 5.9 }
+    },
+    {
+      "id": "quill",
+      "name": "Quill",
+      "mass": 8.5e24,
+      "radius": 7.4e6,
+      "color": 13214247,
+      "atmosphere": 0.28,
+      "rail": { "parent": "corvus", "a": 1.1e10, "e": 0.05, "phase": 3.05 }
+    },
+    {
+      "id": "pinion",
+      "name": "Pinion",
+      "mass": 4.8e26,
+      "radius": 4.6e7,
+      "color": 14262363,
+      "atmosphere": 0.84,
+      "rail": { "parent": "corvus", "a": 1.85e10, "e": 0.04, "phase": 1.45 }
+    },
+    {
+      "id": "talon",
+      "name": "Talon",
+      "mass": 1.9e22,
+      "radius": 1.05e6,
+      "color": 4868693,
+      "rail": { "parent": "pinion", "a": 1.75e8, "e": 0.01, "phase": 2.2 }
+    },
+    {
+      "id": "jackdaw",
+      "name": "Jackdaw",
+      "mass": 1.9e27,
+      "radius": 7.2e7,
+      "color": 5223336,
+      "atmosphere": 0.86,
+      "rail": { "parent": "corvus", "a": 2.75e10, "e": 0.06, "phase": 0.4 }
+    },
+    {
+      "id": "magpie",
+      "name": "Magpie",
+      "mass": 6.0e22,
+      "radius": 1.75e6,
+      "color": 12576511,
+      "rail": { "parent": "jackdaw", "a": 2.6e8, "e": 0.01, "phase": 0.85 }
+    },
+    {
+      "id": "augur",
+      "name": "Augur",
+      "mass": 1.1e23,
+      "radius": 2.15e6,
+      "color": 9075307,
+      "rail": { "parent": "jackdaw", "a": 4.6e8, "e": 0.03, "phase": 3.95, "retrograde": true }
+    },
+
+    {
+      "id": "thule",
+      "name": "Thule",
+      "mass": 1.3e30,
+      "radius": 5.2e8,
+      "color": 16756838,
+      "fixed": { "x": 0.6e11, "y": -2.6e11 }
+    },
+    {
+      "id": "cairn",
+      "name": "Cairn",
+      "mass": 9.5e23,
+      "radius": 3.6e6,
+      "color": 9075307,
+      "rail": { "parent": "thule", "a": 4.8e9, "e": 0.15, "phase": 1.75 }
+    },
+    {
+      "id": "brume",
+      "name": "Brume",
+      "mass": 1.2e25,
+      "radius": 9.5e6,
+      "color": 10475914,
+      "atmosphere": 0.35,
+      "rail": { "parent": "thule", "a": 9.8e9, "e": 0.06, "phase": 4.6 }
+    },
+    {
+      "id": "hoarfrost",
+      "name": "Hoarfrost",
+      "mass": 2.4e26,
+      "radius": 3.3e7,
+      "color": 12576511,
+      "rail": { "parent": "thule", "a": 1.75e10, "e": 0.03, "phase": 0.25 }
+    },
+    {
+      "id": "flint",
+      "name": "Flint",
+      "mass": 2.6e22,
+      "radius": 1.2e6,
+      "color": 4868693,
+      "rail": { "parent": "hoarfrost", "a": 1.9e8, "e": 0.02, "phase": 5.3 }
+    },
+    {
+      "id": "longwinter",
+      "name": "Longwinter",
+      "mass": 7.5e26,
+      "radius": 5.8e7,
+      "color": 14262363,
+      "atmosphere": 0.82,
+      "rail": { "parent": "thule", "a": 2.7e10, "e": 0.05, "phase": 2.95 }
+    },
+    {
+      "id": "vigil",
+      "name": "Vigil",
+      "mass": 7.5e22,
+      "radius": 1.9e6,
+      "color": 12576511,
+      "rail": { "parent": "longwinter", "a": 3.8e8, "e": 0.04, "phase": 1.6 }
+    },
+
+    {
+      "id": "pale",
+      "name": "Pale",
+      "mass": 9.0e29,
+      "radius": 3.4e8,
+      "color": 15922687,
+      "fixed": { "x": -1.4e11, "y": -2.1e11 }
+    },
+    {
+      "id": "ossuary",
+      "name": "Ossuary",
+      "mass": 6.8e23,
+      "radius": 3.2e6,
+      "color": 4868693,
+      "rail": { "parent": "pale", "a": 5.2e9, "e": 0.18, "phase": 3.6 }
+    },
+    {
+      "id": "saltmarch",
+      "name": "Saltmarch",
+      "mass": 5.2e24,
+      "radius": 6.2e6,
+      "color": 3112916,
+      "atmosphere": 0.66,
+      "rail": { "parent": "pale", "a": 1.15e10, "e": 0.04, "phase": 0.95 }
+    },
+    {
+      "id": "reliquary",
+      "name": "Reliquary",
+      "mass": 1.05e27,
+      "radius": 6.9e7,
+      "color": 5223336,
+      "atmosphere": 0.88,
+      "rail": { "parent": "pale", "a": 2.35e10, "e": 0.05, "phase": 5.2 }
+    },
+    {
+      "id": "chalk",
+      "name": "Chalk",
+      "mass": 8.8e22,
+      "radius": 1.95e6,
+      "color": 9075307,
+      "rail": { "parent": "reliquary", "a": 2.9e8, "e": 0.02, "phase": 2.45 }
+    },
+    {
+      "id": "vellum",
+      "name": "Vellum",
+      "mass": 3.9e22,
+      "radius": 1.45e6,
+      "color": 12576511,
+      "rail": { "parent": "reliquary", "a": 5.6e8, "e": 0.06, "phase": 5.75 }
+    }
+  ]
+}

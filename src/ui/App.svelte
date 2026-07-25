@@ -1,12 +1,19 @@
 <script lang="ts">
+  import ExploreHud from './ExploreHud.svelte'
+  import NavMarker from './NavMarker.svelte'
+  import type { NavMarkerState } from './navMarker'
   import Hud from './Hud.svelte'
   import LevelSelect from './LevelSelect.svelte'
   import ResultModal from './ResultModal.svelte'
   import Settings from './Settings.svelte'
+  import TargetList from './TargetList.svelte'
   import Tutorial from './Tutorial.svelte'
+  import { CLUSTER } from '../universe'
   import type { LevelDef } from '../levels/schema'
+  import type { ExplorerSnapshot } from '../sim/explorer'
   import type { Progress } from '../state/progress'
   import type { WorldSnapshot } from '../sim/world'
+  import type { UniverseDef } from '../universe/schema'
   import type { Result } from './result'
 
   type Props = {
@@ -29,6 +36,22 @@
     onMenu: () => void
     onSettingsChange: (settings: Progress['settings']) => void
     onResetProgress: () => void
+    /** One frame of explore state. Null until the explore sim has produced one. */
+    explore?: ExplorerSnapshot | null
+    /** The cluster explore mode flies. */
+    universe?: UniverseDef
+    /** Explore has its own warp ladder; the campaign's tops out at 100x. */
+    exploreWarp?: 1 | 10 | 100 | 1000 | 10000
+    /**
+     * Where to draw the target marker, or null when nothing is targeted.
+     *
+     * `main.ts` owns the camera, so it does the world-to-screen conversion and
+     * hands the answer down; this shell only decides whether to mount it.
+     */
+    navMarker?: NavMarkerState | null
+    onExplore?: () => void
+    onSetTarget?: (id: string | null) => void
+    onExitExplore?: () => void
   }
 
   let {
@@ -46,6 +69,13 @@
     onMenu,
     onSettingsChange,
     onResetProgress,
+    explore = null,
+    universe = CLUSTER,
+    exploreWarp = 1,
+    navMarker = null,
+    onExplore = () => {},
+    onSetTarget = () => {},
+    onExitExplore = () => {},
   }: Props = $props()
 
   /**
@@ -53,8 +83,15 @@
    * the world, the camera and the clock, and hears about navigation through the
    * callbacks below rather than driving it. That split is what keeps the shell
    * renderable — and testable — with no game running behind it.
+   *
+   * `exploring` is a third destination rather than a flag on `playing`: explore
+   * has no mission, no result and no retry, and every one of those would need a
+   * null check on a screen that shares the campaign's markup.
    */
-  let screen = $state<'menu' | 'playing'>('menu')
+  let screen = $state<'menu' | 'playing' | 'exploring'>('menu')
+
+  /** Whether the target list is over the explore screen. Never up elsewhere. */
+  let targetsOpen = $state(false)
 
   const NUMERALS = ['0', 'I', 'II', 'III', 'IV', 'V']
 
@@ -79,14 +116,104 @@
     onSelectLevel(id)
   }
 
+  function toExplore(): void {
+    screen = 'exploring'
+    // A fresh entry starts with the list down, whatever it was doing last time.
+    targetsOpen = false
+    onExplore()
+  }
+
+  function leaveExplore(): void {
+    screen = 'menu'
+    targetsOpen = false
+    // Deliberately not `onMenu`: leaving the cluster is not abandoning a
+    // mission, and `main.ts` has different teardown for each.
+    onExitExplore()
+  }
+
+  function chooseTarget(id: string | null): void {
+    onSetTarget(id)
+    targetsOpen = false
+  }
+
   function onKeyDown(event: KeyboardEvent): void {
+    if (screen === 'exploring') {
+      // Tab would otherwise walk the focus ring off the canvas.
+      if (event.key === 'Tab') {
+        event.preventDefault()
+        targetsOpen = !targetsOpen
+        return
+      }
+      if (event.key === 'Escape') {
+        if (targetsOpen) targetsOpen = false
+        else leaveExplore()
+      }
+      return
+    }
+
     if (event.key === 'Escape' && screen === 'playing') toMenu()
   }
 </script>
 
 <svelte:window onkeydown={onKeyDown} />
 
-{#if screen === 'playing' && level !== null && snap !== null}
+{#if screen === 'exploring'}
+  <!--
+    The shell stays up even before the first explore snapshot arrives: dropping
+    back to the menu for one frame while `main.ts` builds the Explorer would
+    flash the whole main menu over the cluster.
+  -->
+  <div class="explore" data-testid="explore">
+    {#if explore !== null}
+      <div class="explore-hud" data-testid="explore-hud">
+        <ExploreHud snap={explore} {universe} warp={exploreWarp} />
+      </div>
+    {/if}
+
+    <!--
+      The target mark rides above the canvas but below the panels: at cluster
+      scale almost everything you are aiming at is off-screen, and without the
+      edge pointer the HUD's range readout is the only way to find anything.
+      Hidden while the target list is open, which would otherwise draw the
+      pointer straight through the panel you are reading.
+    -->
+    {#if navMarker !== null && !targetsOpen}
+      <NavMarker
+        screen={navMarker.screen}
+        onScreen={navMarker.onScreen}
+        label={navMarker.label}
+        distance={navMarker.distance}
+      />
+    {/if}
+
+    <div class="mission-tab">
+      <p class="label">EXPLORE</p>
+      <h2 class="mission-name" data-testid="cluster-name">{universe.name}</h2>
+      <div class="tab-actions">
+        <button data-testid="explore-targets" onclick={() => (targetsOpen = !targetsOpen)}>
+          TARGETS
+        </button>
+        <button class="quiet" data-testid="explore-exit" onclick={leaveExplore}>EXIT</button>
+      </div>
+    </div>
+
+    <p class="keys" data-testid="explore-keys">
+      WASD THRUST · Q/E RETRO-PRO · T ENGINE · 1-5 WARP · L LIFT OFF · TAB TARGETS · ESC MENU
+    </p>
+
+    {#if targetsOpen}
+      <div class="target-layer" data-testid="target-list">
+        <TargetList
+          {universe}
+          visited={explore?.visited ?? []}
+          targetId={explore?.targetId ?? null}
+          onSelect={chooseTarget}
+          onClose={() => (targetsOpen = false)}
+        />
+      </div>
+    {/if}
+  </div>
+{:else if screen === 'playing' && level !== null && snap !== null}
   <div class="play" data-testid="play">
     <Hud {snap} {level} {warp} />
 
@@ -122,7 +249,15 @@
         </div>
       </header>
 
-      <LevelSelect {levels} {sandbox} {progress} onSelect={select} />
+      <LevelSelect
+        {levels}
+        {sandbox}
+        {progress}
+        onSelect={select}
+        {universe}
+        visited={explore?.visited ?? []}
+        onExplore={toExplore}
+      />
 
       <Settings settings={progress.settings} onChange={onSettingsChange} {onResetProgress} />
 
@@ -237,9 +372,37 @@
 
   /* --- play --- */
 
-  .play {
+  .play,
+  .explore {
     position: absolute;
     inset: 0;
+  }
+
+  /*
+    Both explore wrappers exist only as anchors — one for the tests, one for the
+    layout-free grouping of a component that positions itself. `display: contents`
+    keeps them out of the box tree entirely, so `ExploreHud` and `TargetList` lay
+    themselves out against `.explore` exactly as they would with no wrapper.
+  */
+  .explore-hud,
+  .target-layer {
+    display: contents;
+  }
+
+  /* The control card. Explore has no tutorial, so this is the only place the
+     bindings are written down in-game. */
+  .keys {
+    position: absolute;
+    left: 50%;
+    bottom: 10px;
+    transform: translateX(-50%);
+    margin: 0;
+    max-width: min(92vw, 720px);
+    font-size: 9px;
+    letter-spacing: 0.16em;
+    color: var(--hud-dim);
+    text-align: center;
+    text-wrap: balance;
   }
 
   .mission-tab {

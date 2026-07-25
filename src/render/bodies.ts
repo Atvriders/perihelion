@@ -32,6 +32,20 @@ const MIN_SCREEN_RADIUS = 1.6
 /** Screen radius beyond which arcs stop being tessellated at full size. */
 const MAX_SCREEN_RADIUS = 20000
 
+/**
+ * Below this screen radius a body is marked rather than merely drawn.
+ *
+ * A world a few pixels across is, on its own, a dot the same size and colour
+ * weight as the starfield behind it. Across a cluster spanning 5e11 m almost
+ * every world is in that state almost all the time, so anything under the
+ * threshold also gets a fixed-size ring in its own colour: honest about where
+ * the body actually is, but unmistakably a world rather than a background star.
+ */
+const FAR_MARK_THRESHOLD = 3.5
+
+/** Radius of that ring, in screen pixels, whatever the distance. */
+const FAR_MARK_RADIUS = 6
+
 const LABEL_FONT = ['ui-monospace', 'SF Mono', 'JetBrains Mono', 'Menlo', 'Consolas', 'monospace']
 
 const TAU = Math.PI * 2
@@ -379,6 +393,14 @@ export function createBodies(): BodiesLayer {
           color: shade(b.body.color, 0.5),
           alpha: 0.3,
         })
+
+        if (r <= FAR_MARK_THRESHOLD) {
+          overlay.circle(p.x, p.y, FAR_MARK_RADIUS).stroke({
+            width: 1,
+            color: b.body.color,
+            alpha: 0.55,
+          })
+        }
 
         // Once a world fills the screen its name is noise, not information.
         const tooClose = r > Math.max(camera.viewW, camera.viewH) * 0.75

@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { stepShip, stepShipN } from './integrator'
+import { stepShip, stepShipN, stepShipThrust } from './integrator'
 import { gravityAt } from './forces'
 import { snapshotAt } from './rails'
 import { G, SIM_DT } from './constants'
@@ -96,5 +96,75 @@ describe('velocity-Verlet integration', () => {
     expect(s.pos).toEqual(pos1)
     expect(s.vel).toEqual(vel1)
     expect(s.t).toBe(s0.t + dt)
+  })
+})
+
+describe('stepShipThrust', () => {
+  it('is bit-identical to stepShip with zero thrust', () => {
+    let a = circular()
+    let b = circular()
+    for (let i = 0; i < 500; i++) {
+      a = stepShip(a, bodies)
+      b = stepShipThrust(b, bodies, { x: 0, y: 0 })
+    }
+    expect(b.pos.x).toBe(a.pos.x)
+    expect(b.pos.y).toBe(a.pos.y)
+    expect(b.vel.x).toBe(a.vel.x)
+    expect(b.vel.y).toBe(a.vel.y)
+  })
+  it('is discriminating enough for that equality to mean something', () => {
+    // The zero-thrust equality above is only a guardrail if a non-zero thrust
+    // actually shows up at the bit level. A billionth of a m/s^2 already does.
+    let a = circular()
+    let b = circular()
+    for (let i = 0; i < 500; i++) {
+      a = stepShip(a, bodies)
+      b = stepShipThrust(b, bodies, { x: 1e-9, y: 0 })
+    }
+    expect(b.pos.x).not.toBe(a.pos.x)
+    expect(b.vel.x).not.toBe(a.vel.x)
+  })
+  it('reproduces 1/2 a t^2 under constant thrust far from any mass', () => {
+    const far = new Map<string, Body>() // no bodies: pure thrust, no gravity
+    const a = 3
+    let s: ShipState = { pos: { x: 0, y: 0 }, vel: { x: 0, y: 0 }, t: 0 }
+    const steps = 400
+    for (let i = 0; i < steps; i++) s = stepShipThrust(s, far, { x: a, y: 0 })
+    const t = steps * SIM_DT
+    expect(s.pos.x).toBeCloseTo(0.5 * a * t * t, 6)
+    expect(s.vel.x).toBeCloseTo(a * t, 9)
+  })
+  it('advances t by dt like the plain stepper', () => {
+    const s = stepShipThrust(circular(), bodies, { x: 1, y: 0 })
+    expect(s.t).toBeCloseTo(SIM_DT, 12)
+  })
+  it('is bit-identical to stepShip with zero thrust for an explicit dt too', () => {
+    const a = stepShip(circular(), bodies, 4)
+    const b = stepShipThrust(circular(), bodies, V.ZERO, 4)
+    expect(b.pos.x).toBe(a.pos.x)
+    expect(b.pos.y).toBe(a.pos.y)
+    expect(b.vel.x).toBe(a.vel.x)
+    expect(b.vel.y).toBe(a.vel.y)
+    expect(b.t).toBe(a.t)
+  })
+  it('bends the path away from the ballistic one under real thrust', () => {
+    const ballistic = stepShipN(circular(), bodies, 200)
+    let s = circular()
+    for (let i = 0; i < 200; i++) s = stepShipThrust(s, bodies, { x: 0, y: 5 })
+    expect(V.dist(s.pos, ballistic.pos)).toBeGreaterThan(1e3)
+    expect(V.len(s.vel)).toBeGreaterThan(V.len(ballistic.vel))
+  })
+  it('never mutates the state it is handed', () => {
+    const s0 = circular()
+    stepShipThrust(s0, bodies, { x: 7, y: -3 })
+    expect(s0).toEqual(circular())
+  })
+  it('is deterministic across repeated runs', () => {
+    const run = (): ShipState => {
+      let s = circular()
+      for (let i = 0; i < 100; i++) s = stepShipThrust(s, bodies, { x: 0.5, y: -0.25 })
+      return s
+    }
+    expect(run()).toEqual(run())
   })
 })
